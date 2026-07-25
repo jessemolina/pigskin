@@ -1,0 +1,31 @@
+# Binaries
+bin/
+*.exe
+*.dll
+*.so
+
+# Test artifacts
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Env / secrets
+.env
+.env.local
+.env.*.local
+*.token
+.yahoo-token
+
+# Editor
+.idea/
+.vscode/
+*.swp
+
+# Local Claude scratch
+.claude/memory/
+.claude/settings.local.json
+
+# Local dev / tmp
+tmp/
+.tmp/
