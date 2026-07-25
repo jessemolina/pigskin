@@ -31,8 +31,9 @@ Scope: v0.1.0 aggregates in full detail; v0.2+ aggregates named but not detailed
 └────────────────────────────────────┘   └────────────────────────────────────┘
 
 Translation seam: internal/data/yahoo/{aggregate}.go (private helper per adapter).
-Sync in internal/biz/sync/ is a thin orchestrator — consumes domain interfaces
-only; never imports pkg/yahoo/.
+SyncService in internal/biz/ (flat package: sync.go alongside registry.go,
+reads.go, doc.go) is a thin orchestrator — consumes domain interfaces only;
+never imports pkg/yahoo/.
 ```
 
 **Boundary rules:**

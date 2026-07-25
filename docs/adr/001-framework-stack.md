@@ -10,7 +10,7 @@ pigskin depends on the mentaurolabs `go-*` framework family for process lifecycl
 
 - `go-app` v0.1.0-alpha.2 (only alphas exist)
 - `go-web` v0.4.0-alpha.2 (Engine removed; stable v0.3.3 still has Engine)
-- `go-telemetry` v0.3.0-alpha.1 (renames `Shutdown` → `Close` to satisfy `app.Closer` structurally; stable v0.2.0 predates the rename)
+- `go-telemetry` v0.3.0-alpha.2 (value-taking boolean builders per MentauroLabs/go-telemetry#6 / PR#7; alpha.1 added `Close` to satisfy `app.Closer`; stable v0.2.0 predates both)
 - `go-config` v0.1.0 (stable)
 - `go-data` v0.1.0 (stable)
 
@@ -23,7 +23,7 @@ Adopt the latest tags across the framework family, including prereleases:
 ```
 go-app        v0.1.0-alpha.2
 go-web        v0.4.0-alpha.2
-go-telemetry  v0.3.0-alpha.1
+go-telemetry  v0.3.0-alpha.2
 go-config     v0.1.0
 go-data       v0.1.0
 ```

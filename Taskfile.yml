@@ -1,0 +1,122 @@
+version: '3'
+
+dotenv: ['.env']
+
+# Naming convention (borrowed from sbra-helix/sd-workspace, trimmed for
+# pigskin's single-service scope):
+#
+#   verify:*   static checks (lint, test)
+#   build      produce the pigskin binary
+#   deploy     bring up the local compose stack
+#   teardown   stop the local compose stack
+#   operate:*  runtime introspection (logs, status)
+#   reset:*    destructive local resets (FORCE=1 guard)
+#   dev        run pigskin against the local stack
+#   up / down / logs / status / test / lint — daily-driver aliases
+
+vars:
+  GIT_VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo "v0.0.0-unknown"
+  GIT_COMMIT:
+    sh: git rev-parse --short HEAD 2>/dev/null || echo "unknown"
+  BUILD_TIME:
+    sh: date -u '+%Y-%m-%dT%H:%M:%SZ'
+  LDFLAGS: -X main.Version={{.GIT_VERSION}} -X main.Commit={{.GIT_COMMIT}} -X main.BuildTime={{.BUILD_TIME}}
+  # DOTENV_FLAG: "--env-file .env" when .env exists, else empty (so docker
+  # compose doesn't error on missing file — useful before first `.env` copy).
+  DOTENV_FLAG:
+    sh: '[ -f .env ] && echo "--env-file .env" || echo ""'
+  COMPOSE: docker compose {{.DOTENV_FLAG}} -f deploy/compose/compose.yml
+
+tasks:
+  # ---- verify (static checks) ----
+
+  verify:
+    desc: Run all static checks.
+    deps: [verify:lint, verify:test]
+
+  verify:lint:
+    desc: go vet across the module.
+    cmds:
+      - go vet ./...
+
+  verify:test:
+    desc: Run unit tests.
+    cmds:
+      - go test ./...
+
+  # ---- build ----
+
+  build:
+    desc: Build pigskin binary to bin/pigskin.
+    cmds:
+      - go build -ldflags "{{.LDFLAGS}}" -o bin/pigskin ./cmd/pigskin
+
+  # ---- deploy (local compose stack) ----
+
+  deploy:
+    desc: Bring up the local compose stack (postgres).
+    cmds:
+      - "{{.COMPOSE}} up -d --wait"
+
+  teardown:
+    desc: Stop the local compose stack (volumes preserved).
+    cmds:
+      - "{{.COMPOSE}} down"
+
+  # ---- operate (runtime introspection) ----
+
+  operate:logs:
+    desc: Follow logs for the local compose stack.
+    cmds:
+      - "{{.COMPOSE}} logs -f"
+
+  operate:status:
+    desc: Show status of the local compose stack.
+    cmds:
+      - "{{.COMPOSE}} ps"
+
+  # ---- reset (destructive; guarded) ----
+
+  reset:data:
+    desc: Wipe postgres volume and re-bring-up (destroys local data).
+    preconditions:
+      - sh: '[ -n "$FORCE" ]'
+        msg: "refusing reset:data. Set FORCE=1 to confirm destruction of local postgres volume."
+    cmds:
+      - "{{.COMPOSE}} down -v"
+      - "{{.COMPOSE}} up -d --wait"
+
+  # ---- dev (host-run against compose stack) ----
+
+  dev:
+    desc: Run pigskin locally against the compose stack.
+    deps: [deploy]
+    cmds:
+      - go run -ldflags "{{.LDFLAGS}}" ./cmd/pigskin
+
+  # ---- aliases ----
+
+  up:
+    desc: Alias for deploy.
+    deps: [deploy]
+
+  down:
+    desc: Alias for teardown.
+    deps: [teardown]
+
+  logs:
+    desc: Alias for operate:logs.
+    deps: [operate:logs]
+
+  status:
+    desc: Alias for operate:status.
+    deps: [operate:status]
+
+  test:
+    desc: Alias for verify:test.
+    deps: [verify:test]
+
+  lint:
+    desc: Alias for verify:lint.
+    deps: [verify:lint]

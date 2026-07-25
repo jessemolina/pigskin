@@ -1,0 +1,26 @@
+name: pigskin
+
+# Local dev stack for pigskin. One service today: postgres. Bring up via
+# `task up` (alias for `task deploy`). See Taskfile.yml for the full verb set.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pigskin-postgres
+    environment:
+      POSTGRES_USER: pigskin
+      POSTGRES_PASSWORD: pigskin
+      POSTGRES_DB: pigskin
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pigskin -d pigskin"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  postgres-data:
