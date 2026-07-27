@@ -59,10 +59,7 @@ type Config struct {
 		Endpoint string `config:"default:localhost:4317"`
 		Protocol string `config:"default:grpc"`
 		Insecure bool   `config:"default:true"`
-		// Enabled defaults to false so local dev doesn't hang on missing
-		// collector. Production sets PIGSKIN_OTLP_ENABLED=true and points
-		// Endpoint at a real collector.
-		Enabled bool `config:"default:false"`
+		Enabled  bool   `config:"default:false"`
 	}
 }
 
@@ -116,18 +113,15 @@ func main() {
 	// Closers run in reverse registration order during shutdown. pg closes
 	// before the telemetry provider so DB spans can still be flushed while
 	// the tracer/logger providers remain live.
-	mgr := app.New(log).
+	err := app.New(log).
 		WithStartupTimeout(conf.App.StartupTimeout).
 		WithShutdownTimeout(conf.App.ShutdownTimeout).
 		AddCloser(pg).
 		AddCloser(provider).
-		OnReady(func(_ context.Context) error {
-			log.Info("pigskin ready")
-			return nil
-		})
+		Run()
 
-	if err := mgr.Run(); err != nil {
-		log.Error("pigskin exited with error", "err", err)
+	if err != nil {
+		log.Error("pigskin exited", "err", err)
 		os.Exit(1)
 	}
 }

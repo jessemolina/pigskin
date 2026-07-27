@@ -76,6 +76,8 @@ github.com/magiconair/properties v1.8.10 h1:s31yESBquKXCV9a/ScB3ESkOjUYYv+X0rg8S
 github.com/magiconair/properties v1.8.10/go.mod h1:Dhd985XPs7jluiymwWYZ0G4Z61jb3vdS329zhj2hYo0=
 github.com/mentaurolabs/go-app v0.1.0-alpha.2 h1:kQWOLoX4eaN1O2LRL4gF5+me0uFA9Zl7hnM57V3iMaw=
 github.com/mentaurolabs/go-app v0.1.0-alpha.2/go.mod h1:dmSrXBoJd7HquY63/5KQZEZGKA+wQGipNZKdtECN1v4=
+github.com/mentaurolabs/go-auth v0.2.0-alpha.2 h1:98geKzMLWi2wlsQ7iEzNTyPij+dRrJkqHJoU4+4Rxu4=
+github.com/mentaurolabs/go-auth v0.2.0-alpha.2/go.mod h1:BbJcFt1bdsE78KZq+KDrib4fTliwFYE5keiPGw234MI=
 github.com/mentaurolabs/go-check v0.1.0 h1:wmoiPViGrKfND5LETyZfTNgkzDkfnvswx+9ayH5bBVs=
 github.com/mentaurolabs/go-check v0.1.0/go.mod h1:Lur+mBdrnm/797e+lXPpZkE3v5udv3UdbzLN8nx3dOg=
 github.com/mentaurolabs/go-config v0.1.0 h1:tkQZEzRxhkEMA5/8hsNb3U0ul2Z2rrdqfWfo1lfXy1c=
@@ -86,6 +88,8 @@ github.com/mentaurolabs/go-telemetry v0.3.0-alpha.1 h1:B35oJyc1UqqFQ++iPP86L4fpJ
 github.com/mentaurolabs/go-telemetry v0.3.0-alpha.1/go.mod h1:6EKW/vYzncyAtREwoisOq7W0DNlE5TxOEONABgYjrPY=
 github.com/mentaurolabs/go-telemetry v0.3.0-alpha.2 h1:vcLr7s2Hqvj7o/tJOBXcmfTt/thopQzSm65cBdmaS4g=
 github.com/mentaurolabs/go-telemetry v0.3.0-alpha.2/go.mod h1:6EKW/vYzncyAtREwoisOq7W0DNlE5TxOEONABgYjrPY=
+github.com/mentaurolabs/go-web v0.4.0-alpha.3 h1:lbiEIW+AhL4u/FPjwtdjhoI8DejWc3tUtaWQMOITO10=
+github.com/mentaurolabs/go-web v0.4.0-alpha.3/go.mod h1:sBAAg7eo6aBTOVB0eIah2A6I3YZwUQk4vgdz6XBX4eg=
 github.com/moby/docker-image-spec v1.3.1 h1:jMKff3w6PgbfSa69GfNg+zN/XLhfXJGnEx3Nl2EsFP0=
 github.com/moby/docker-image-spec v1.3.1/go.mod h1:eKmb5VW8vQEh/BAr2yvVNvuiJuY6UIocYsFu/DxxRpo=
 github.com/moby/go-archive v0.2.0 h1:zg5QDUM2mi0JIM9fdQZWC7U8+2ZfixfTYoHL7rWUcP8=

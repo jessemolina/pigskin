@@ -9,8 +9,9 @@
 pigskin depends on the mentaurolabs `go-*` framework family for process lifecycle, HTTP servers, telemetry, configuration, and postgres access. The org is mid-refactor: `go-web` previously owned the process lifecycle (`web.Engine`), but that responsibility has been extracted to a new sibling package `go-app` (see MentauroLabs/go-web#25 closure comment). The latest tags across the family include prereleases:
 
 - `go-app` v0.1.0-alpha.2 (only alphas exist)
-- `go-web` v0.4.0-alpha.2 (Engine removed; stable v0.3.3 still has Engine)
+- `go-web` v0.4.0-alpha.3 (adds outbound HTTP client middleware per MentauroLabs/go-web#28 / PR#29 — rate limit, retry, backoff, timeout, logging, OTel as composable `RoundTripper` decorators; alpha.2 removed Engine; stable v0.3.3 still has Engine)
 - `go-telemetry` v0.3.0-alpha.2 (value-taking boolean builders per MentauroLabs/go-telemetry#6 / PR#7; alpha.1 added `Close` to satisfy `app.Closer`; stable v0.2.0 predates both)
+- `go-auth` v0.2.0-alpha.2 (outbound `oauth2/` leaf per MentauroLabs/go-auth#22; alpha.2 adds `WithPKCE()`, `FileStore`, `StaticTokenAuthenticator`, `Client.Revoke()` per pigskin's batched findings #30 split into #35-#38)
 - `go-config` v0.1.0 (stable)
 - `go-data` v0.1.0 (stable)
 
@@ -22,8 +23,9 @@ Adopt the latest tags across the framework family, including prereleases:
 
 ```
 go-app        v0.1.0-alpha.2
-go-web        v0.4.0-alpha.2
+go-web        v0.4.0-alpha.3
 go-telemetry  v0.3.0-alpha.2
+go-auth       v0.2.0-alpha.2
 go-config     v0.1.0
 go-data       v0.1.0
 ```
@@ -36,6 +38,7 @@ Pin exact tags in `go.mod` — no minor-version drift. Upgrades are manual, deli
 - **`app.AddCloser(provider)` works out of the box** because go-telemetry v0.3.0-alpha.1 satisfies the `Closer` interface via structural typing.
 - **Alpha volatility risk during v0.1.0 build window** — mitigated by pinning exact tags and doing manual upgrades only.
 - **Reference services in the org are still on v0.3.x go-web** — we cannot copy their `main.go` verbatim; must build against the go-app quick-example pattern.
+- **Pigskin is the org's stress-test consumer** for the alpha stack (see `CLAUDE.md`). Framework gaps surface as batched RFCs (see MentauroLabs/go-telemetry#6, MentauroLabs/go-auth#22, MentauroLabs/go-auth#30, MentauroLabs/go-web#28). The RFC→ship turnaround has been fast enough that pigskin drops ~50% of its planned Phase 2 hand-rolled code (FileStore, PKCE glue, rate limiter, retry — all shipped upstream instead).
 
 ## Alternatives Considered
 
