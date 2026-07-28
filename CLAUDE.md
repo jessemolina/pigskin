@@ -15,9 +15,9 @@ Fantasy football data pipeline. Yahoo Fantasy primary; ESPN deferred. Mirror-onl
 ## Framework stack (pinned — see ADR-001)
 
 - `go-app` v0.1.0-alpha.2 — lifecycle Manager (participants: Server, Client, Closer, Runnable)
-- `go-web` v0.4.0-alpha.2 — connect/rest/http/grpc server surface (Engine removed; lifecycle in go-app)
+- `go-web` v0.4.0-alpha.4 — connect/rest/http/grpc surface + outbound HTTP client middleware (rate limit, retry, backoff, timeout, logging, OTel) + `Client.WithOAuth2` for bearer-token attachment (Engine removed; lifecycle in go-app)
 - `go-telemetry` v0.3.0-alpha.2 — Provider (satisfies `app.Closer`); value-taking boolean builders
-- `go-auth` v0.2.0-alpha.1 — outbound OAuth 2.0 via `oauth2/` leaf (Phase 2+)
+- `go-auth` v0.2.0-alpha.2 — outbound OAuth 2.0 via `oauth2/` leaf (PKCE, FileStore, StaticTokenAuthenticator, Client.Revoke) (Phase 2+)
 - `go-config` v0.1.0 — stable
 - `go-data` v0.1.0 — stable (postgres backend)
 
@@ -45,7 +45,7 @@ Upgrade discipline: manual, deliberate, branch-tested. Bumps require an ADR entr
 ## Consequences of the stress-test framing
 
 - **Alphas by default** — bumping a framework mid-development is expected, not a hazard to avoid
-- **Prototypes have documented migration paths** — locally-written token store, PKCE glue, rate limiter all have upstream candidates pending or under discussion
+- **Prototypes have documented migration paths** — locally-written token store, PKCE glue, rate limiter, bearer-token Transport all shipped upstream before Phase 2 code was written
 - **File RFCs generously** — small design discussions upstream are cheap and shape the org's framework maturity
 - **Ship v0.1.0 anyway** — validation without a real workload isn't validation. Draft season provides the deadline
 

@@ -4,9 +4,12 @@ go 1.26.1
 
 require (
 	github.com/mentaurolabs/go-app v0.1.0-alpha.2
+	github.com/mentaurolabs/go-auth v0.2.0-alpha.2
 	github.com/mentaurolabs/go-config v0.1.0
 	github.com/mentaurolabs/go-data v0.1.0
 	github.com/mentaurolabs/go-telemetry v0.3.0-alpha.2
+	github.com/mentaurolabs/go-web v0.4.0-alpha.4
+	golang.org/x/oauth2 v0.36.0
 )
 
 require (
@@ -23,8 +26,6 @@ require (
 	github.com/jackc/pgx/v5 v5.9.2 // indirect
 	github.com/jackc/puddle/v2 v2.2.2 // indirect
 	github.com/lib/pq v1.10.9 // indirect
-	github.com/mentaurolabs/go-auth v0.2.0-alpha.2 // indirect
-	github.com/mentaurolabs/go-web v0.4.0-alpha.3 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/contrib/bridges/otelslog v0.19.0 // indirect
 	go.opentelemetry.io/otel v1.44.0 // indirect

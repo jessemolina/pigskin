@@ -2,19 +2,26 @@ version: '3'
 
 dotenv: ['.env']
 
-# Naming convention (borrowed from sbra-helix/sd-workspace, trimmed for
-# pigskin's single-service scope):
+# Vocabulary matches the mentaurolabs org standard (see service-tau,
+# service-cookbook, dot-claude/rules/any/taskfile.md):
 #
-#   verify:*   static checks (lint, test)
-#   build      produce the pigskin binary
-#   deploy     bring up the local compose stack
-#   teardown   stop the local compose stack
+#   verify:*   static checks (lint, test, build)
+#   build:*    produce binaries in bin/
+#   deploy     bring up local dependency stack (compose here; helm in Phase 5)
+#   teardown   stop the stack
 #   operate:*  runtime introspection (logs, status)
-#   reset:*    destructive local resets (FORCE=1 guard)
-#   dev        run pigskin against the local stack
-#   up / down / logs / status / test / lint — daily-driver aliases
+#   reset:*    destructive local resets, FORCE=1 guarded
+#   dev        host-run pigskin against the stack
+#   auth:*     bootstrap OAuth 2.0 credential files (pigskin-specific)
+#
+# Aliases at the bottom expose daily-driver shortcuts (up/down/logs/etc.).
+# When k3s replaces compose in Phase 5, deploy becomes deploy:local and
+# gains deploy:dev / deploy:prod siblings with kubectl-context preconditions.
 
 vars:
+  # ─────────────────────────────────────────────────────────
+  # Git Versioning
+  # ─────────────────────────────────────────────────────────
   GIT_VERSION:
     sh: git describe --tags --always --dirty 2>/dev/null || echo "v0.0.0-unknown"
   GIT_COMMIT:
@@ -22,6 +29,10 @@ vars:
   BUILD_TIME:
     sh: date -u '+%Y-%m-%dT%H:%M:%SZ'
   LDFLAGS: -X main.Version={{.GIT_VERSION}} -X main.Commit={{.GIT_COMMIT}} -X main.BuildTime={{.BUILD_TIME}}
+
+  # ─────────────────────────────────────────────────────────
+  # Compose (local stack)
+  # ─────────────────────────────────────────────────────────
   # DOTENV_FLAG: "--env-file .env" when .env exists, else empty (so docker
   # compose doesn't error on missing file — useful before first `.env` copy).
   DOTENV_FLAG:
@@ -29,11 +40,13 @@ vars:
   COMPOSE: docker compose {{.DOTENV_FLAG}} -f deploy/compose/compose.yml
 
 tasks:
-  # ---- verify (static checks) ----
+  # ─────────────────────────────────────────────────────────
+  # VERIFY
+  # ─────────────────────────────────────────────────────────
 
   verify:
-    desc: Run all static checks.
-    deps: [verify:lint, verify:test]
+    desc: Run all static checks (lint + test + build).
+    deps: [verify:lint, verify:test, verify:build]
 
   verify:lint:
     desc: go vet across the module.
@@ -45,14 +58,32 @@ tasks:
     cmds:
       - go test ./...
 
-  # ---- build ----
+  verify:build:
+    desc: Compile-only check across the module (no binary output).
+    cmds:
+      - go build ./...
+
+  # ─────────────────────────────────────────────────────────
+  # BUILD
+  # ─────────────────────────────────────────────────────────
 
   build:
-    desc: Build pigskin binary to bin/pigskin.
+    desc: Build all pigskin binaries to bin/.
+    deps: [build:pigskin, build:auth]
+
+  build:pigskin:
+    desc: Build pigskin service binary to bin/pigskin.
     cmds:
       - go build -ldflags "{{.LDFLAGS}}" -o bin/pigskin ./cmd/pigskin
 
-  # ---- deploy (local compose stack) ----
+  build:auth:
+    desc: Build pigskin-auth bootstrap CLI to bin/pigskin-auth.
+    cmds:
+      - go build -ldflags "{{.LDFLAGS}}" -o bin/pigskin-auth ./cmd/pigskin-auth
+
+  # ─────────────────────────────────────────────────────────
+  # DEPLOY / TEARDOWN
+  # ─────────────────────────────────────────────────────────
 
   deploy:
     desc: Bring up the local compose stack (postgres).
@@ -64,7 +95,9 @@ tasks:
     cmds:
       - "{{.COMPOSE}} down"
 
-  # ---- operate (runtime introspection) ----
+  # ─────────────────────────────────────────────────────────
+  # OPERATE
+  # ─────────────────────────────────────────────────────────
 
   operate:logs:
     desc: Follow logs for the local compose stack.
@@ -76,7 +109,14 @@ tasks:
     cmds:
       - "{{.COMPOSE}} ps"
 
-  # ---- reset (destructive; guarded) ----
+  # ─────────────────────────────────────────────────────────
+  # RESET (destructive; FORCE=1 guarded)
+  # ─────────────────────────────────────────────────────────
+  # Reset levels align with the org contract:
+  #   reset:data   — truncate business data (destroys local postgres volume)
+  #   reset:token  — delete Yahoo token file, forcing re-run of auth:yahoo
+  # Instance-lifecycle teardown (helm uninstall + PVC delete) will move to
+  # platform-core-local in Phase 5; not in pigskin's reset:*.
 
   reset:data:
     desc: Wipe postgres volume and re-bring-up (destroys local data).
@@ -87,7 +127,18 @@ tasks:
       - "{{.COMPOSE}} down -v"
       - "{{.COMPOSE}} up -d --wait"
 
-  # ---- dev (host-run against compose stack) ----
+  reset:token:
+    desc: Delete the Yahoo token file, forcing re-run of `task auth:yahoo`.
+    preconditions:
+      - sh: '[ -n "$FORCE" ]'
+        msg: "refusing reset:token. Set FORCE=1 to confirm deletion of token file."
+    cmds:
+      - rm -f ./secrets/yahoo-token.json
+      - echo "yahoo token removed. Run 'task auth:yahoo' to re-bootstrap."
+
+  # ─────────────────────────────────────────────────────────
+  # DEV (host-run against local stack)
+  # ─────────────────────────────────────────────────────────
 
   dev:
     desc: Run pigskin locally against the compose stack.
@@ -95,7 +146,18 @@ tasks:
     cmds:
       - go run -ldflags "{{.LDFLAGS}}" ./cmd/pigskin
 
-  # ---- aliases ----
+  # ─────────────────────────────────────────────────────────
+  # AUTH (OAuth 2.0 bootstrap CLIs)
+  # ─────────────────────────────────────────────────────────
+
+  auth:yahoo:
+    desc: Run interactive Yahoo OAuth 2.0 flow. Opens browser; writes token to $PIGSKIN_YAHOO_TOKEN_PATH.
+    cmds:
+      - go run ./cmd/pigskin-auth yahoo
+
+  # ─────────────────────────────────────────────────────────
+  # ALIASES (daily-driver shortcuts)
+  # ─────────────────────────────────────────────────────────
 
   up:
     desc: Alias for deploy.
