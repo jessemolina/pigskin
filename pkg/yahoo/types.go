@@ -123,11 +123,17 @@ type PlayerDraftStats struct {
 	PercentDrafted string `json:"percent_drafted,omitempty"`
 }
 
-// PlayerRank is a rank value (overall, positional, etc.) with the type
-// indicating which ranking system produced it.
+// PlayerRank wraps Yahoo's nested rank shape. Yahoo returns each rank
+// entry as {"player_rank": {rank_type, rank_value, ...}}, so the outer
+// struct exists to strip that wrapper cleanly at Unmarshal time.
 type PlayerRank struct {
-	RankType  string `json:"rank_type"`
-	RankValue string `json:"rank_value"`
+	PlayerRank PlayerRankInner `json:"player_rank"`
+}
+
+// PlayerRankInner is the actual rank value + type.
+type PlayerRankInner struct {
+	RankType   string `json:"rank_type"`
+	RankValue  string `json:"rank_value"`
 	RankSeason string `json:"rank_season,omitempty"`
 }
 

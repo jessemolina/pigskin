@@ -69,7 +69,7 @@ tasks:
 
   build:
     desc: Build all pigskin binaries to bin/.
-    deps: [build:pigskin, build:auth]
+    deps: [build:pigskin, build:auth, build:probe]
 
   build:pigskin:
     desc: Build pigskin service binary to bin/pigskin.
@@ -80,6 +80,11 @@ tasks:
     desc: Build pigskin-auth bootstrap CLI to bin/pigskin-auth.
     cmds:
       - go build -ldflags "{{.LDFLAGS}}" -o bin/pigskin-auth ./cmd/pigskin-auth
+
+  build:probe:
+    desc: Build pigskin-probe diagnostic CLI to bin/pigskin-probe.
+    cmds:
+      - go build -ldflags "{{.LDFLAGS}}" -o bin/pigskin-probe ./cmd/pigskin-probe
 
   # ─────────────────────────────────────────────────────────
   # DEPLOY / TEARDOWN
@@ -154,6 +159,35 @@ tasks:
     desc: Run interactive Yahoo OAuth 2.0 flow. Opens browser; writes token to $PIGSKIN_YAHOO_TOKEN_PATH.
     cmds:
       - go run ./cmd/pigskin-auth yahoo
+
+  # ─────────────────────────────────────────────────────────
+  # PROBE (source wire shape validation)
+  # ─────────────────────────────────────────────────────────
+
+  probe:yahoo:
+    desc: "Dump Yahoo wire responses for a league. Defaults to $PIGSKIN_YAHOO_LEAGUE_ID; pass LEAGUE=<id> to override, or LEAGUE=leagues to list your leagues."
+    cmds:
+      - go run ./cmd/pigskin-probe yahoo {{.LEAGUE}}
+
+  probe:curl:
+    desc: "Isolate Yahoo API from our Go code — raw curl against the user-leagues endpoint using the on-disk token."
+    cmds:
+      - |
+        TOKEN=$(jq -r '.yahoo.access_token' ./secrets/yahoo-token.json)
+        echo "# variant A — bare endpoint (matches Yahoo docs)"
+        curl -sS -w '\nHTTP %{http_code}\n' \
+          -H "Authorization: Bearer $TOKEN" \
+          "https://fantasysports.yahooapis.com/fantasy/v2/users;use_login=1/games/leagues?format=json"
+        echo
+        echo "# variant B — with game_keys=nfl filter (what pigskin-probe does)"
+        curl -sS -w '\nHTTP %{http_code}\n' \
+          -H "Authorization: Bearer $TOKEN" \
+          "https://fantasysports.yahooapis.com/fantasy/v2/users;use_login=1/games;game_keys=nfl/leagues?format=json"
+        echo
+        echo "# variant C — numeric game_key 461 (2025 NFL)"
+        curl -sS -w '\nHTTP %{http_code}\n' \
+          -H "Authorization: Bearer $TOKEN" \
+          "https://fantasysports.yahooapis.com/fantasy/v2/users;use_login=1/games;game_keys=461/leagues?format=json"
 
   # ─────────────────────────────────────────────────────────
   # ALIASES (daily-driver shortcuts)

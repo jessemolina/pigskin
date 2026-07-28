@@ -51,6 +51,14 @@ func Endpoint() xoauth2.Endpoint {
 	}
 }
 
+// Scopes is Yahoo's OAuth 2.0 scope set for Fantasy Sports. The value
+// must match the Yahoo Developer App's registered API permission —
+// "Fantasy Sports - Read/Write" grants fspt-w; "Read Only" grants fspt-r.
+// Yahoo returns invalid_scope if the requested value doesn't match.
+// Pigskin remains mirror-only per ADR-006 by never issuing writes,
+// regardless of scope held.
+var Scopes = []string{"fspt-w"}
+
 // Client is a Yahoo Fantasy Sports API v2 client bound to a single tenant
 // (one OAuth 2.0 credential set, one token file). It satisfies go-app's
 // Client contract structurally — register via app.Manager.AddClient(c).
@@ -72,6 +80,7 @@ func NewClient(log *slog.Logger, cfg Config) *Client {
 		ClientSecret: cfg.ClientSecret,
 		RedirectURL:  cfg.RedirectURI,
 		Endpoint:     Endpoint(),
+		Scopes:       Scopes,
 	}
 
 	store := oauth2.NewFileStore(cfg.TokenPath)
