@@ -30,3 +30,7 @@ secrets/*
 # Local dev / tmp
 tmp/
 .tmp/
+
+# Raw source dumps — pattern data/{source}/{year}/raw/ stays local.
+# Normalized artifacts under data/{source}/{year}/ are trackable.
+data/

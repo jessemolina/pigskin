@@ -6,8 +6,7 @@
 // Repository access splits into [Reader] / [Writer] / [ReadWriter] per
 // ADR-003.
 //
-// Identity is source-anchored: [Draft.ID] equals [Draft.LeagueID] for
-// v0.1.0 (Yahoo's 1:1 draft↔league mapping). If a future source
-// exposes multiple drafts per league, the equality relaxes without
-// requiring a domain-level rename.
+// Identity ([Draft.ID], [Pick.TeamID], [Pick.PlayerID]) is a pigskin-owned
+// synthetic UUID per ADR-007. Source-native keys are resolved by adapters
+// via the alias tables and never surface in the domain.
 package draft

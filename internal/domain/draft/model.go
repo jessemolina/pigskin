@@ -1,6 +1,10 @@
 package draft
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // Status is the lifecycle of a draft.
 type Status string
@@ -19,14 +23,13 @@ const (
 	TypeAuction Type = "auction"
 )
 
-// Draft is the aggregate root. Identity is source-anchored: Draft.ID =
-// League.ID for v0.1.0 (Yahoo's 1:1 relationship).
+// Draft is the aggregate root.
 type Draft struct {
-	// ID is the source-anchored external key (equals League.ID in v0.1.0).
-	ID string
+	// ID is pigskin's canonical synthetic UUID per ADR-007.
+	ID uuid.UUID
 
-	// LeagueID references the League this draft belongs to.
-	LeagueID string
+	// LeagueID references the League this draft belongs to (canonical UUID).
+	LeagueID uuid.UUID
 
 	Status    Status
 	Type      Type
@@ -45,11 +48,11 @@ type Pick struct {
 	PickNumber int
 	Round      int
 
-	// TeamID references the Team that made the pick (Team.ID).
-	TeamID string
+	// TeamID references the Team that made the pick (canonical UUID).
+	TeamID uuid.UUID
 
-	// PlayerID references the Player picked (Player.ID).
-	PlayerID string
+	// PlayerID references the Player picked (canonical UUID).
+	PlayerID uuid.UUID
 
 	// Cost is set for auction drafts; zero for snake drafts.
 	Cost float64

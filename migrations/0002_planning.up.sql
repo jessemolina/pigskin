@@ -4,13 +4,16 @@
 -- and LeagueSettings), PlayerListing, Draft (with DraftPicks).
 --
 -- Design choices:
---   * Source-anchored TEXT ids per ADR-005 (Player.id = yahoo player key;
---     League.id / Team.id / Draft.id = source external keys). Composite
---     natural keys for PlayerListing (league_id, player_id) and
+--   * Canonical UUID ids per ADR-007 (Player, League, Team, Draft).
+--     Source-native external keys (Yahoo player keys, Sleeper player ids,
+--     etc.) live in the alias tables introduced by migration 0003; no
+--     source vocabulary appears in these tables.
+--   * Season keeps a natural int primary key (the four-digit year).
+--   * Composite natural keys for PlayerListing (league_id, player_id) and
 --     DraftPick (draft_id, pick_number).
 --   * Hot fields (position, adp, availability, ranking) are normalized
---     columns for direct filter/sort per ADR-007 pending; irregular
---     configuration (league scoring/roster) stays as JSONB.
+--     columns for direct filter/sort; irregular configuration (league
+--     scoring/roster) stays as JSONB.
 --   * ON DELETE CASCADE follows aggregate boundaries: dropping a League
 --     cascades to its Teams and (transitively) its Drafts + PlayerListings.
 --   * Sync order is enforced by referential integrity: Season before
@@ -38,7 +41,7 @@ CREATE UNIQUE INDEX seasons_only_one_current
 -- ─────────────────────────────────────────────────────────
 
 CREATE TABLE players (
-    id             TEXT PRIMARY KEY,
+    id             UUID PRIMARY KEY,
     full_name      TEXT NOT NULL,
     first_name     TEXT NOT NULL,
     last_name      TEXT NOT NULL,
@@ -57,9 +60,8 @@ CREATE INDEX players_nfl_team ON players (nfl_team);
 -- ─────────────────────────────────────────────────────────
 
 CREATE TABLE leagues (
-    id             TEXT PRIMARY KEY,
+    id             UUID PRIMARY KEY,
     season_id      INT NOT NULL REFERENCES seasons(id),
-    source         TEXT NOT NULL,
     name           TEXT NOT NULL,
     num_teams      INT NOT NULL,
     current_week   INT NOT NULL DEFAULT 0,
@@ -75,8 +77,8 @@ CREATE INDEX leagues_season ON leagues (season_id);
 -- ─────────────────────────────────────────────────────────
 
 CREATE TABLE teams (
-    id             TEXT PRIMARY KEY,
-    league_id      TEXT NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+    id             UUID PRIMARY KEY,
+    league_id      UUID NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
     name           TEXT NOT NULL,
     manager_name   TEXT NOT NULL DEFAULT '',
     wins           INT NOT NULL DEFAULT 0,
@@ -94,15 +96,15 @@ CREATE INDEX teams_league ON teams (league_id);
 -- ─────────────────────────────────────────────────────────
 
 CREATE TABLE player_listings (
-    league_id                TEXT NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
-    player_id                TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    league_id                UUID NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+    player_id                UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     ranking                  INT NOT NULL DEFAULT 0,
     position_rank            INT NOT NULL DEFAULT 0,
     adp                      DOUBLE PRECISION NOT NULL DEFAULT 0,
     projected_season_points  DOUBLE PRECISION NOT NULL DEFAULT 0,
     ownership_pct            DOUBLE PRECISION NOT NULL DEFAULT 0,
     availability             TEXT NOT NULL DEFAULT 'available',
-    on_team_id               TEXT REFERENCES teams(id) ON DELETE SET NULL,
+    on_team_id               UUID REFERENCES teams(id) ON DELETE SET NULL,
     last_synced_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (league_id, player_id)
 );
@@ -120,8 +122,8 @@ CREATE INDEX player_listings_league_player
 -- ─────────────────────────────────────────────────────────
 
 CREATE TABLE drafts (
-    id           TEXT PRIMARY KEY,
-    league_id    TEXT NOT NULL UNIQUE REFERENCES leagues(id) ON DELETE CASCADE,
+    id           UUID PRIMARY KEY,
+    league_id    UUID NOT NULL UNIQUE REFERENCES leagues(id) ON DELETE CASCADE,
     status       TEXT NOT NULL DEFAULT 'predraft',
     draft_type   TEXT NOT NULL DEFAULT 'snake',
     started_at   TIMESTAMPTZ,
@@ -129,11 +131,11 @@ CREATE TABLE drafts (
 );
 
 CREATE TABLE draft_picks (
-    draft_id    TEXT NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
+    draft_id    UUID NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
     pick_number INT NOT NULL,
     round       INT NOT NULL,
-    team_id     TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-    player_id   TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    team_id     UUID NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    player_id   UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     cost        DOUBLE PRECISION NOT NULL DEFAULT 0,
     picked_at   TIMESTAMPTZ,
     PRIMARY KEY (draft_id, pick_number)

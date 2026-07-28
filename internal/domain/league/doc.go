@@ -1,14 +1,14 @@
 // Package league defines the League aggregate root — a private
-// competition under agreed rules, scoped to a Season, mirrored from a
-// source platform.
+// competition under agreed rules, scoped to a Season.
 //
 // The spine type is [League]. Two entities live within — [Team] and
 // [LeagueSettings] — reached only through the root per aggregate boundary
-// rule. Value objects [ScoringSettings], [RosterConfig], [Source], and
-// [DraftStatus] carry typed semantics. Repository access splits into
-// [Reader] / [Writer] / [ReadWriter] per ADR-003.
+// rule. Value objects [ScoringSettings], [RosterConfig], and [DraftStatus]
+// carry typed semantics. Repository access splits into [Reader] / [Writer]
+// / [ReadWriter] per ADR-003.
 //
-// Identity is source-anchored ([League.ID] equals the source's external
-// key, e.g., "449.l.12345"). Uniqueness across sources is enforced by
-// (source, id) at the schema level.
+// Identity ([League.ID], [Team.ID]) is a pigskin-owned synthetic UUID per
+// ADR-007. Source-native keys (Yahoo league keys, manual-import ids, etc.)
+// live in the league_source_ids alias table and are resolved by adapters
+// in internal/data/{source}/; the domain carries no source concept.
 package league

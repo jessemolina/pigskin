@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/google/uuid"
 	"github.com/jessemolina/pigskin/internal/domain/league"
 )
 
@@ -54,24 +55,23 @@ func decodeSettings(raw []byte) (league.LeagueSettings, error) {
 
 // Get implements league.Reader. Loads the League row + its Teams in two
 // queries; combines into a single aggregate.
-func (r *LeagueRepository) Get(ctx context.Context, id string) (*league.League, error) {
+func (r *LeagueRepository) Get(ctx context.Context, id uuid.UUID) (*league.League, error) {
 	const q = `
-		SELECT id, season_id, source, name, num_teams, current_week, draft_status, settings, last_synced_at
+		SELECT id, season_id, name, num_teams, current_week, draft_status, settings, last_synced_at
 		FROM leagues WHERE id = $1`
 	row := r.db.QueryRowContext(ctx, q, id)
 
 	var (
-		lg           league.League
-		settingsRaw  []byte
-		source, ds   string
+		lg          league.League
+		settingsRaw []byte
+		ds          string
 	)
-	if err := row.Scan(&lg.ID, &lg.SeasonID, &source, &lg.Name, &lg.NumTeams, &lg.CurrentWeek, &ds, &settingsRaw, &lg.LastSyncedAt); err != nil {
+	if err := row.Scan(&lg.ID, &lg.SeasonID, &lg.Name, &lg.NumTeams, &lg.CurrentWeek, &ds, &settingsRaw, &lg.LastSyncedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, league.ErrNotFound
 		}
 		return nil, fmt.Errorf("postgres league get: %w", err)
 	}
-	lg.Source = league.Source(source)
 	lg.DraftStatus = league.DraftStatus(ds)
 
 	settings, err := decodeSettings(settingsRaw)
@@ -91,7 +91,7 @@ func (r *LeagueRepository) Get(ctx context.Context, id string) (*league.League, 
 // List implements league.Reader.
 func (r *LeagueRepository) List(ctx context.Context, seasonID int) ([]*league.League, error) {
 	const q = `
-		SELECT id, season_id, source, name, num_teams, current_week, draft_status, settings, last_synced_at
+		SELECT id, season_id, name, num_teams, current_week, draft_status, settings, last_synced_at
 		FROM leagues WHERE season_id = $1 ORDER BY id`
 	rows, err := r.db.QueryContext(ctx, q, seasonID)
 	if err != nil {
@@ -104,12 +104,11 @@ func (r *LeagueRepository) List(ctx context.Context, seasonID int) ([]*league.Le
 		var (
 			lg          league.League
 			settingsRaw []byte
-			source, ds  string
+			ds          string
 		)
-		if err := rows.Scan(&lg.ID, &lg.SeasonID, &source, &lg.Name, &lg.NumTeams, &lg.CurrentWeek, &ds, &settingsRaw, &lg.LastSyncedAt); err != nil {
+		if err := rows.Scan(&lg.ID, &lg.SeasonID, &lg.Name, &lg.NumTeams, &lg.CurrentWeek, &ds, &settingsRaw, &lg.LastSyncedAt); err != nil {
 			return nil, fmt.Errorf("postgres league scan: %w", err)
 		}
-		lg.Source = league.Source(source)
 		lg.DraftStatus = league.DraftStatus(ds)
 		s, err := decodeSettings(settingsRaw)
 		if err != nil {
@@ -148,11 +147,10 @@ func (r *LeagueRepository) Save(ctx context.Context, lg *league.League) error {
 	defer tx.Rollback()
 
 	const upsertLeague = `
-		INSERT INTO leagues (id, season_id, source, name, num_teams, current_week, draft_status, settings, last_synced_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+		INSERT INTO leagues (id, season_id, name, num_teams, current_week, draft_status, settings, last_synced_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, now())
 		ON CONFLICT (id) DO UPDATE SET
 			season_id      = EXCLUDED.season_id,
-			source         = EXCLUDED.source,
 			name           = EXCLUDED.name,
 			num_teams      = EXCLUDED.num_teams,
 			current_week   = EXCLUDED.current_week,
@@ -160,7 +158,7 @@ func (r *LeagueRepository) Save(ctx context.Context, lg *league.League) error {
 			settings       = EXCLUDED.settings,
 			last_synced_at = now()`
 	if _, err := tx.ExecContext(ctx, upsertLeague,
-		lg.ID, lg.SeasonID, string(lg.Source), lg.Name, lg.NumTeams, lg.CurrentWeek, string(lg.DraftStatus), settingsRaw,
+		lg.ID, lg.SeasonID, lg.Name, lg.NumTeams, lg.CurrentWeek, string(lg.DraftStatus), settingsRaw,
 	); err != nil {
 		return fmt.Errorf("postgres league upsert: %w", err)
 	}
@@ -195,7 +193,7 @@ func (r *LeagueRepository) Save(ctx context.Context, lg *league.League) error {
 
 func (r *LeagueRepository) loadTeams(ctx context.Context, q interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}, leagueID string) ([]league.Team, error) {
+}, leagueID uuid.UUID) ([]league.Team, error) {
 	const query = `
 		SELECT id, name, manager_name, wins, losses, points_for, points_against,
 		       COALESCE(playoff_seed, 0), COALESCE(draft_position, 0)

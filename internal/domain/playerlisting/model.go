@@ -1,29 +1,34 @@
 package playerlisting
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // Availability is the roster status of a player within a league.
 type Availability string
 
 const (
-	AvailabilityDrafted    Availability = "drafted"
-	AvailabilityAvailable  Availability = "available"
-	AvailabilityOnWaivers  Availability = "on_waivers"
+	AvailabilityDrafted   Availability = "drafted"
+	AvailabilityAvailable Availability = "available"
+	AvailabilityOnWaivers Availability = "on_waivers"
 )
 
 // PlayerListing is the aggregate root. Identity is composite:
-// (LeagueID, PlayerID). No synthetic surrogate id.
+// (LeagueID, PlayerID) — canonical UUIDs.
 type PlayerListing struct {
-	LeagueID string
-	PlayerID string
+	LeagueID uuid.UUID
+	PlayerID uuid.UUID
 
 	// Ranking is source-provided overall rank across all players in the
-	// pool (may be nil if the source hasn't published one).
+	// pool (may be zero if the source hasn't published one).
 	Ranking int
 	// PositionRank is rank within the player's position.
 	PositionRank int
 	// ADP is the Average Draft Position across drafts covered by the
-	// source (may be zero if not published).
+	// source (may be zero if not published). League-scoped ADP only —
+	// cross-league consensus lives on DraftProfile per ADR-007 §6.
 	ADP float64
 	// ProjectedSeasonPoints is the source's projection under this
 	// league's scoring rules.
@@ -34,9 +39,9 @@ type PlayerListing struct {
 
 	Availability Availability
 
-	// OnTeamID is the Team.ID that has drafted this player, or empty
-	// string if Availability != drafted.
-	OnTeamID string
+	// OnTeamID is the Team that has drafted this player, or uuid.Nil
+	// if Availability != drafted.
+	OnTeamID uuid.UUID
 
 	LastSyncedAt time.Time
 }
@@ -45,7 +50,7 @@ type PlayerListing struct {
 type Filter struct {
 	// LeagueID scopes to a single league. Required for meaningful reads
 	// (PlayerListing is per-league by definition).
-	LeagueID string
+	LeagueID uuid.UUID
 
 	// Position filters to a single position. Empty = any.
 	// Uses the player.Position value type — packages that import both

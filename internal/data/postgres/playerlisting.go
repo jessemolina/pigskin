@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jessemolina/pigskin/internal/domain/playerlisting"
 )
 
@@ -24,7 +25,7 @@ func NewPlayerListingRepository(db *sql.DB, log *slog.Logger) *PlayerListingRepo
 const playerListingColumns = `
 	league_id, player_id, ranking, position_rank, adp,
 	projected_season_points, ownership_pct, availability,
-	COALESCE(on_team_id, ''), last_synced_at`
+	on_team_id, last_synced_at`
 
 func scanPlayerListing(rs interface {
 	Scan(dest ...any) error
@@ -32,27 +33,31 @@ func scanPlayerListing(rs interface {
 	var (
 		pl           playerlisting.PlayerListing
 		availability string
+		onTeam       uuid.NullUUID
 	)
 	if err := rs.Scan(
 		&pl.LeagueID, &pl.PlayerID, &pl.Ranking, &pl.PositionRank, &pl.ADP,
 		&pl.ProjectedSeasonPoints, &pl.OwnershipPct, &availability,
-		&pl.OnTeamID, &pl.LastSyncedAt,
+		&onTeam, &pl.LastSyncedAt,
 	); err != nil {
 		return nil, err
 	}
 	pl.Availability = playerlisting.Availability(availability)
+	if onTeam.Valid {
+		pl.OnTeamID = onTeam.UUID
+	}
 	return &pl, nil
 }
 
 // List implements playerlisting.Reader. Filter.LeagueID is effectively
-// required — an empty LeagueID returns listings across all leagues, which
-// is rarely useful; callers should always scope.
+// required — an empty (uuid.Nil) LeagueID returns listings across all
+// leagues, which is rarely useful; callers should always scope.
 func (r *PlayerListingRepository) List(ctx context.Context, filter playerlisting.Filter) ([]*playerlisting.PlayerListing, error) {
 	var (
 		wheres []string
 		args   []any
 	)
-	if filter.LeagueID != "" {
+	if filter.LeagueID != uuid.Nil {
 		args = append(args, filter.LeagueID)
 		wheres = append(wheres, fmt.Sprintf("pl.league_id = $%d", len(args)))
 	}
@@ -138,7 +143,7 @@ func (r *PlayerListingRepository) saveOne(ctx context.Context, ex execer, pl *pl
 			on_team_id              = EXCLUDED.on_team_id,
 			last_synced_at          = now()`
 	var onTeam any
-	if pl.OnTeamID != "" {
+	if pl.OnTeamID != uuid.Nil {
 		onTeam = pl.OnTeamID
 	}
 	if _, err := ex.ExecContext(ctx, q,

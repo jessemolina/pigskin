@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/google/uuid"
 	"github.com/jessemolina/pigskin/internal/domain/draft"
 )
 
@@ -23,12 +24,12 @@ func NewDraftRepository(db *sql.DB, log *slog.Logger) *DraftRepository {
 }
 
 // Get implements draft.Reader.
-func (r *DraftRepository) Get(ctx context.Context, id string) (*draft.Draft, error) {
+func (r *DraftRepository) Get(ctx context.Context, id uuid.UUID) (*draft.Draft, error) {
 	return r.getBy(ctx, `id = $1`, id)
 }
 
 // GetByLeagueID implements draft.Reader.
-func (r *DraftRepository) GetByLeagueID(ctx context.Context, leagueID string) (*draft.Draft, error) {
+func (r *DraftRepository) GetByLeagueID(ctx context.Context, leagueID uuid.UUID) (*draft.Draft, error) {
 	return r.getBy(ctx, `league_id = $1`, leagueID)
 }
 
@@ -119,7 +120,7 @@ func (r *DraftRepository) Save(ctx context.Context, d *draft.Draft) error {
 
 func (r *DraftRepository) loadPicks(ctx context.Context, q interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}, draftID string) ([]draft.Pick, error) {
+}, draftID uuid.UUID) ([]draft.Pick, error) {
 	const query = `
 		SELECT pick_number, round, team_id, player_id, cost, COALESCE(picked_at, '0001-01-01'::timestamptz)
 		FROM draft_picks WHERE draft_id = $1 ORDER BY pick_number`

@@ -1,12 +1,16 @@
 package league
 
-import "context"
+import (
+	"context"
 
-// Reader is the read-side capability for League. Both yahoo and postgres
-// implement it. Reads include Teams + LeagueSettings inline (aggregate
-// boundary).
+	"github.com/google/uuid"
+)
+
+// Reader is the read-side capability for League. Source adapters and
+// postgres both implement it. Reads include Teams + LeagueSettings inline
+// (aggregate boundary).
 type Reader interface {
-	Get(ctx context.Context, id string) (*League, error)
+	Get(ctx context.Context, id uuid.UUID) (*League, error)
 	List(ctx context.Context, seasonID int) ([]*League, error)
 }
 

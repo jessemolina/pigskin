@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 )
 
@@ -41,7 +42,7 @@ func scanPlayer(rs interface {
 }
 
 // Get implements player.Reader.
-func (r *PlayerRepository) Get(ctx context.Context, id string) (*player.Player, error) {
+func (r *PlayerRepository) Get(ctx context.Context, id uuid.UUID) (*player.Player, error) {
 	const q = `SELECT ` + playerColumns + ` FROM players WHERE id = $1`
 	p, err := scanPlayer(r.db.QueryRowContext(ctx, q, id))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -53,8 +54,7 @@ func (r *PlayerRepository) Get(ctx context.Context, id string) (*player.Player, 
 	return p, nil
 }
 
-// List implements player.Reader. Postgres reads players cross-league;
-// filter.LeagueExternalKey is ignored (yahoo Reader honors it).
+// List implements player.Reader. Postgres reads players cross-league.
 func (r *PlayerRepository) List(ctx context.Context, filter player.Filter) ([]*player.Player, error) {
 	var (
 		wheres []string
