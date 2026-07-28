@@ -15,7 +15,8 @@ coverage.html
 .env.local
 .env.*.local
 *.token
-.yahoo-token
+secrets/*
+!secrets/.gitkeep
 
 # Editor
 .idea/

@@ -14,6 +14,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/jessemolina/pigskin/pkg/yahoo"
 	"github.com/mentaurolabs/go-app"
 	"github.com/mentaurolabs/go-config"
 	"github.com/mentaurolabs/go-data/postgres"
@@ -59,10 +60,14 @@ type Config struct {
 		Endpoint string `config:"default:localhost:4317"`
 		Protocol string `config:"default:grpc"`
 		Insecure bool   `config:"default:true"`
-		// Enabled defaults to false so local dev doesn't hang on missing
-		// collector. Production sets PIGSKIN_OTLP_ENABLED=true and points
-		// Endpoint at a real collector.
-		Enabled bool `config:"default:false"`
+		Enabled  bool   `config:"default:false"`
+	}
+	Yahoo struct {
+		ClientID     string `config:"required,mask"`
+		ClientSecret string `config:"required,mask"`
+		TokenPath    string `config:"default:./secrets/yahoo-token.json"`
+		RedirectURI  string `config:"default:https://localhost:8443/callback"`
+		BaseURL      string `config:"default:https://fantasysports.yahooapis.com/fantasy/v2"`
 	}
 }
 
@@ -113,21 +118,32 @@ func main() {
 	}
 	log.Info("postgres connected and migrated", "target", pg.Target())
 
+	// Yahoo client construction is pure — no I/O. Connect fires during the
+	// go-app startup phase and verifies the token file at conf.Yahoo.TokenPath;
+	// missing/invalid tokens fail-fast with a message pointing at pigskin-auth.
+	yahooClient := yahoo.NewClient(log, yahoo.Config{
+		ClientID:     conf.Yahoo.ClientID,
+		ClientSecret: conf.Yahoo.ClientSecret,
+		TokenPath:    conf.Yahoo.TokenPath,
+		RedirectURI:  conf.Yahoo.RedirectURI,
+		BaseURL:      conf.Yahoo.BaseURL,
+	})
+
 	// Closers run in reverse registration order during shutdown. pg closes
 	// before the telemetry provider so DB spans can still be flushed while
-	// the tracer/logger providers remain live.
-	mgr := app.New(log).
+	// the tracer/logger providers remain live. yahooClient is added via
+	// AddClient (not AddCloser) so the Manager owns both Connect (startup)
+	// and Close (shutdown); registering a struct under both kinds panics.
+	err := app.New(log).
 		WithStartupTimeout(conf.App.StartupTimeout).
 		WithShutdownTimeout(conf.App.ShutdownTimeout).
+		AddClient(yahooClient).
 		AddCloser(pg).
 		AddCloser(provider).
-		OnReady(func(_ context.Context) error {
-			log.Info("pigskin ready")
-			return nil
-		})
+		Run()
 
-	if err := mgr.Run(); err != nil {
-		log.Error("pigskin exited with error", "err", err)
+	if err != nil {
+		log.Error("pigskin exited", "err", err)
 		os.Exit(1)
 	}
 }

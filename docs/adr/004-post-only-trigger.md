@@ -21,6 +21,8 @@ For v0.1.0 (draft-focused MVP, ~4-6 weeks to draft season), manual refresh is ac
 
 No CLI subcommand, no in-process ticker, no K8s CronJob for v0.1.0.
 
+**Scope note — credential bootstrap is not a trigger.** `cmd/pigskin-auth/` (Phase 2) is a separate binary that runs the interactive OAuth 2.0 authorization flow, writes a token file, and exits. It does not trigger `sync.Service.Run` and does not touch the running service. This ADR's "no CLI" applies to sync-as-service-trigger; out-of-band credential provisioning is a different concern that must be a CLI (interactive, browser-required, one-shot) and does not undermine the POST-only trigger policy.
+
 ## Consequences
 
 - **Simpler v0.1.0** — no scheduler, no auth beyond a single bearer token, no async job semantics.
