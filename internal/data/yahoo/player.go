@@ -8,34 +8,38 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 	wire "github.com/jessemolina/pigskin/pkg/yahoo"
 )
 
 // PlayerReader satisfies player.Reader by fetching from Yahoo Fantasy
-// Sports. Yahoo's player endpoint is league-scoped, so filter.LeagueExternalKey
-// is required.
+// Sports. Yahoo's player endpoint is league-scoped, so the reader is
+// bound to a single league at construction; the domain Filter no longer
+// carries source-shaped fields per ADR-007.
 type PlayerReader struct {
-	yc *wire.Client
+	yc              *wire.Client
+	leagueSourceKey string
 }
 
-// NewPlayerReader constructs a yahoo-backed Player reader.
-func NewPlayerReader(yc *wire.Client) *PlayerReader {
-	return &PlayerReader{yc: yc}
+// NewPlayerReader constructs a yahoo-backed Player reader bound to the
+// given Yahoo league key (e.g., "449.l.12345").
+func NewPlayerReader(yc *wire.Client, leagueSourceKey string) *PlayerReader {
+	return &PlayerReader{yc: yc, leagueSourceKey: leagueSourceKey}
 }
 
 // Get is not supported by the yahoo player endpoint (which is league-scoped
-// and returns lists). Callers should use List with a Filter that includes
-// LeagueExternalKey. Present to satisfy the interface.
-func (r *PlayerReader) Get(ctx context.Context, id string) (*player.Player, error) {
-	return nil, errors.New("yahoo player reader: Get not supported; use List with LeagueExternalKey")
+// and returns lists). Callers should use List. Present to satisfy the
+// interface.
+func (r *PlayerReader) Get(ctx context.Context, id uuid.UUID) (*player.Player, error) {
+	return nil, errors.New("yahoo player reader: Get not supported; use List")
 }
 
 // List paginates through Yahoo's league player pool and translates each
 // wire.Player into a domain player.Player.
 func (r *PlayerReader) List(ctx context.Context, filter player.Filter) ([]*player.Player, error) {
-	if filter.LeagueExternalKey == "" {
-		return nil, errors.New("yahoo player reader: filter.LeagueExternalKey is required")
+	if r.leagueSourceKey == "" {
+		return nil, errors.New("yahoo player reader: league source key not set")
 	}
 
 	wireFilter := wire.PlayerFilter{
@@ -47,7 +51,7 @@ func (r *PlayerReader) List(ctx context.Context, filter player.Filter) ([]*playe
 
 	var out []*player.Player
 	err := wire.Paginate(ctx, func(page wire.Page) (bool, error) {
-		batch, err := r.yc.GetPlayers(ctx, filter.LeagueExternalKey, wireFilter, page)
+		batch, err := r.yc.GetPlayers(ctx, r.leagueSourceKey, wireFilter, page)
 		if err != nil {
 			return false, fmt.Errorf("yahoo player list page: %w", err)
 		}
@@ -67,7 +71,7 @@ func (r *PlayerReader) List(ctx context.Context, filter player.Filter) ([]*playe
 // response doesn't crash a full sync.
 func translatePlayer(y wire.Player) *player.Player {
 	p := &player.Player{
-		ID:           y.PlayerKey,
+		ID:           resolvePlayerID(y.PlayerKey),
 		FullName:     y.Name.Full,
 		FirstName:    y.Name.First,
 		LastName:     y.Name.Last,

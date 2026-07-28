@@ -1,13 +1,9 @@
 package league
 
-import "time"
+import (
+	"time"
 
-// Source names the external platform this league is mirrored from.
-type Source string
-
-const (
-	SourceYahoo Source = "yahoo"
-	SourceESPN  Source = "espn"
+	"github.com/google/uuid"
 )
 
 // DraftStatus is the lifecycle of the league's draft.
@@ -21,12 +17,12 @@ const (
 
 // League is the aggregate root.
 type League struct {
-	// ID is the source-anchored external key (Yahoo league key in v0.1.0,
-	// e.g., "449.l.12345"). Uniqueness enforced by (source, id) in schema.
-	ID string
+	// ID is pigskin's canonical synthetic UUID per ADR-007. Source-native
+	// external keys live in the league_source_ids alias table; the domain
+	// carries no source vocabulary.
+	ID uuid.UUID
 
 	SeasonID    int
-	Source      Source
 	Name        string
 	NumTeams    int
 	CurrentWeek int
@@ -45,7 +41,7 @@ type LeagueSettings struct {
 	Roster  RosterConfig
 }
 
-// ScoringSettings maps Yahoo/ESPN stat IDs to point values under this
+// ScoringSettings maps source-provided stat IDs to point values under this
 // league's scoring rules. Modeled as an opaque map because different
 // sources use different stat ID namespaces; per-source translation lives
 // in internal/data/{source}/league.go.
@@ -60,10 +56,10 @@ type RosterConfig struct {
 }
 
 // Team is an entity within the League aggregate. Referenced from
-// PlayerListing.OnTeamID and DraftPick.TeamID by external key (Team.ID).
+// PlayerListing.OnTeamID and DraftPick.TeamID by canonical UUID.
 type Team struct {
-	// ID is the source-anchored external key (e.g., "449.l.12345.t.5").
-	ID string
+	// ID is pigskin's canonical synthetic UUID per ADR-007.
+	ID uuid.UUID
 
 	Name          string
 	ManagerName   string

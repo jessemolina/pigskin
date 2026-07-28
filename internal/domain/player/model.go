@@ -1,6 +1,10 @@
 package player
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // Position is a fantasy-eligible role.
 type Position string
@@ -16,7 +20,7 @@ const (
 
 // NFLTeam is the real NFL team's short abbreviation ("KC", "BUF", "SF").
 // Kept as a value type instead of an enum so unknown teams don't crash
-// translation (Yahoo occasionally introduces new abbreviations).
+// translation (sources occasionally introduce new abbreviations).
 type NFLTeam string
 
 // InjuryStatus captures the player's availability for the coming game.
@@ -32,8 +36,10 @@ const (
 
 // Player is the aggregate root. Cross-season, cross-league.
 type Player struct {
-	// ID is the source-anchored key (Yahoo player key in v0.1.0).
-	ID string
+	// ID is pigskin's canonical synthetic UUID per ADR-007. Source-native
+	// identifiers (Sleeper's, Yahoo's, etc.) live in the player_source_ids
+	// alias table and are resolved by adapters in internal/data/{source}/.
+	ID uuid.UUID
 
 	FullName     string
 	FirstName    string
@@ -52,12 +58,6 @@ type Player struct {
 
 // Filter narrows a List query. Empty-valued fields are ignored.
 type Filter struct {
-	// LeagueExternalKey scopes the query to players available in a given
-	// league. Required by the yahoo Reader (Yahoo's player endpoint is
-	// league-scoped); optional for the postgres Reader (which stores
-	// players cross-league).
-	LeagueExternalKey string
-
 	Position     Position
 	InjuryStatus InjuryStatus
 	NFLTeam      NFLTeam

@@ -7,26 +7,33 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jessemolina/pigskin/internal/domain/playerlisting"
 	wire "github.com/jessemolina/pigskin/pkg/yahoo"
 )
 
 // PlayerListingReader satisfies playerlisting.Reader by fetching from
 // Yahoo's player endpoint with sub-resources for ranks + draft analysis.
+// Bound to a single Yahoo league key at construction.
 type PlayerListingReader struct {
-	yc *wire.Client
+	yc              *wire.Client
+	leagueSourceKey string
 }
 
-// NewPlayerListingReader constructs a yahoo-backed PlayerListing reader.
-func NewPlayerListingReader(yc *wire.Client) *PlayerListingReader {
-	return &PlayerListingReader{yc: yc}
+// NewPlayerListingReader constructs a yahoo-backed PlayerListing reader
+// bound to the given Yahoo league key.
+func NewPlayerListingReader(yc *wire.Client, leagueSourceKey string) *PlayerListingReader {
+	return &PlayerListingReader{yc: yc, leagueSourceKey: leagueSourceKey}
 }
 
 // List paginates through Yahoo's league player pool and projects each
 // wire.Player into a domain PlayerListing (identity via LeagueID +
 // PlayerID; source-provided ranking / ADP / availability).
 func (r *PlayerListingReader) List(ctx context.Context, filter playerlisting.Filter) ([]*playerlisting.PlayerListing, error) {
-	if filter.LeagueID == "" {
+	if r.leagueSourceKey == "" {
+		return nil, errors.New("yahoo playerlisting reader: league source key not set")
+	}
+	if filter.LeagueID == uuid.Nil {
 		return nil, errors.New("yahoo playerlisting reader: filter.LeagueID is required")
 	}
 
@@ -39,7 +46,7 @@ func (r *PlayerListingReader) List(ctx context.Context, filter playerlisting.Fil
 
 	var out []*playerlisting.PlayerListing
 	err := wire.Paginate(ctx, func(page wire.Page) (bool, error) {
-		batch, err := r.yc.GetPlayers(ctx, filter.LeagueID, wireFilter, page)
+		batch, err := r.yc.GetPlayers(ctx, r.leagueSourceKey, wireFilter, page)
 		if err != nil {
 			return false, fmt.Errorf("yahoo playerlisting list page: %w", err)
 		}
@@ -56,10 +63,10 @@ func (r *PlayerListingReader) List(ctx context.Context, filter playerlisting.Fil
 
 // translatePlayerListing extracts the per-league projection (ranks + draft
 // analysis + availability) from a wire.Player into a domain PlayerListing.
-func translatePlayerListing(leagueID string, y wire.Player) *playerlisting.PlayerListing {
+func translatePlayerListing(leagueID uuid.UUID, y wire.Player) *playerlisting.PlayerListing {
 	pl := &playerlisting.PlayerListing{
 		LeagueID:     leagueID,
-		PlayerID:     y.PlayerKey,
+		PlayerID:     resolvePlayerID(y.PlayerKey),
 		Availability: playerlisting.AvailabilityAvailable,
 		LastSyncedAt: time.Now(),
 	}

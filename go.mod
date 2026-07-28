@@ -3,6 +3,7 @@ module github.com/jessemolina/pigskin
 go 1.26.1
 
 require (
+	github.com/google/uuid v1.6.0
 	github.com/mentaurolabs/go-app v0.1.0-alpha.2
 	github.com/mentaurolabs/go-auth v0.2.0-alpha.2
 	github.com/mentaurolabs/go-config v0.1.0
@@ -19,7 +20,6 @@ require (
 	github.com/go-logr/logr v1.4.3 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/golang-migrate/migrate/v4 v4.19.1 // indirect
-	github.com/google/uuid v1.6.0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.29.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
