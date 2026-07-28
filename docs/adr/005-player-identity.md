@@ -1,8 +1,17 @@
 # ADR-005: Player identity — source-anchored, aliases deferred
 
-**Status:** Proposed
+**Status:** Superseded by ADR-007 (2026-07-28)
 **Date:** 2026-07-24
 **Deciders:** @Jesse Molina
+
+> **Superseded:** The "when a second source lands" trigger this ADR
+> anticipated arrived earlier than expected (Yahoo API access gating
+> per ADR-008 forced a pivot to Sleeper as primary Player source in
+> v0.1.0). ADR-007 supersedes this decision: Player identity is now
+> a pigskin-owned synthetic UUID from day one, with source keys in a
+> `player_source_ids` alias table. The migration path this ADR
+> anticipated is now the shipping design. Historical record preserved
+> below for context.
 
 ## Context
 
