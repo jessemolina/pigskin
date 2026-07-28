@@ -41,6 +41,7 @@ func runYahoo(ctx context.Context, log *slog.Logger, cfg *CLIConfig) error {
 		ClientSecret: cfg.Yahoo.ClientSecret,
 		RedirectURL:  cfg.Yahoo.RedirectURI,
 		Endpoint:     yahoo.Endpoint(),
+		Scopes:       yahoo.Scopes,
 	}
 
 	store := oauth2.NewFileStore(cfg.Yahoo.TokenPath)

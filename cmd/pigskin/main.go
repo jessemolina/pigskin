@@ -68,6 +68,12 @@ type Config struct {
 		TokenPath    string `config:"default:./secrets/yahoo-token.json"`
 		RedirectURI  string `config:"default:https://localhost:8443/callback"`
 		BaseURL      string `config:"default:https://fantasysports.yahooapis.com/fantasy/v2"`
+		// LeagueID is the numeric league identifier shown in Yahoo's
+		// league URL (https://football.fantasysports.yahoo.com/f1/{id}).
+		// pkg/yahoo.LeagueKey composes the API-facing key from it. Set
+		// via PIGSKIN_YAHOO_LEAGUE_ID=310077. Read by Phase 4's
+		// sync.Service; not required by Phase 3.
+		LeagueID string `config:"default:"`
 	}
 }
 

@@ -96,12 +96,21 @@ func (c *Client) GetPlayers(ctx context.Context, leagueKey string, filter Player
 			continue
 		}
 
+		// Yahoo returns each player as an array of sub-objects — element 0
+		// is identity/status; subsequent elements carry requested sub-
+		// resources (draft_analysis, player_ranks) keyed on their own
+		// top-level names. Successive Unmarshal calls into the same Player
+		// merge fields cleanly because json.Unmarshal only writes fields
+		// present in the JSON payload.
 		var p Player
-		if err := json.Unmarshal(envelope.Player[0], &p); err != nil {
-			return nil, fmt.Errorf("yahoo: parse player metadata: %w", err)
+		for _, elem := range envelope.Player {
+			if err := json.Unmarshal(elem, &p); err != nil {
+				return nil, fmt.Errorf("yahoo: parse player elem: %w", err)
+			}
 		}
-		// Sub-resource merging (ranks, draft_analysis) into p is deferred
-		// to internal/data/yahoo where the domain translation lives.
+		if p.PlayerKey == "" {
+			continue
+		}
 		players = append(players, p)
 	}
 	return players, nil
