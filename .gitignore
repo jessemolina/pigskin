@@ -35,3 +35,8 @@ tmp/
 # Normalized artifacts under data/{source}/{year}/ are trackable.
 # Anchored to the repo root so internal/data/ (Go code) isn't swallowed.
 /data/
+
+# Wire-response fixtures for parser tests — replayable via each package's
+# testdata/README.md recipe. Stay local; treat as "another raw upstream
+# source" per the /data/ convention above.
+pkg/*/testdata/*.json
