@@ -59,6 +59,7 @@ func NewClient(log *slog.Logger, cfg Config) *Client {
 		WithName("fantasypros").
 		WithTarget(cfg.BaseURL).
 		WithUserAgent(userAgent).
+		WithHeader(authHeader, cfg.APIKey).
 		WithRateLimit(rateLimitCount, rateLimitWindow).
 		WithRetry(retryAttempts, webhttp.Exponential(retryBaseDelay)).
 		WithTimeout(requestTimeout)
@@ -115,10 +116,9 @@ func (c *Client) Close(ctx context.Context) error {
 // to BaseURL) with the supplied query parameters, and unmarshals the
 // response body into out.
 //
-// The x-api-key header is attached per-request. go-web/http v0.4.0-alpha.4
-// does not currently expose a WithHeader(...) builder — an RFC candidate
-// against go-web (per the framework-stack stress-test discipline in
-// CLAUDE.md) — so pigskin attaches the header locally for now.
+// The x-api-key header is attached by go-web/http's WithHeader
+// middleware at Client construction time (see NewClient); nothing
+// per-request needs to touch req.Header.
 func (c *Client) get(ctx context.Context, path string, query url.Values, out any) error {
 	if !c.ready.Load() {
 		return fmt.Errorf("fantasypros: client not ready — Connect not called or Close was")
@@ -136,7 +136,6 @@ func (c *Client) get(ctx context.Context, path string, query url.Values, out any
 	if err != nil {
 		return fmt.Errorf("fantasypros: build request: %w", err)
 	}
-	req.Header.Set(authHeader, c.cfg.APIKey)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

@@ -119,6 +119,32 @@ func (r *PlayerWeekViewReader) List(ctx context.Context, filter playerweekview.F
 		}
 	}
 
+	// Pass 3 — consensus-rankings?type=ADP&position=ALL for the ADP
+	// enrichment. Draft-type rankings echo expert consensus rank; ADP-
+	// type rankings echo the average draft position (decimal — 1.25 =
+	// drafted 1st or 2nd overall on average) as rank_ave, with rank_std
+	// carrying dispersion. Same wire type; position=ALL is required
+	// because OP returns empty rows for type=ADP.
+	adpResp, err := r.client.GetConsensusRankings(ctx, r.season, week, r.format, wire.PositionALL, wire.RankingsADP)
+	if err != nil {
+		return nil, fmt.Errorf("fantasypros playerweekview: adp: %w", err)
+	}
+	for i := range adpResp.Players {
+		row := &adpResp.Players[i]
+		id, err := r.resolver.ResolvePlayerID(ctx, SourceFantasyPros, fantasyProsIDString(row.PlayerID))
+		if err != nil {
+			return nil, fmt.Errorf("fantasypros playerweekview: resolve adp %d: %w", row.PlayerID, err)
+		}
+		view, ok := byID[id]
+		if !ok {
+			// ADP returns players beyond the draft board (deep bench).
+			// Skip — rankings drives which players get a view row.
+			continue
+		}
+		view.ADP = float64(row.RankAve)
+		view.ADPStdDev = float64(row.RankStd)
+	}
+
 	// Assemble output; apply post-fetch filters.
 	out := make([]*playerweekview.PlayerWeekView, 0, len(byID))
 	for _, v := range byID {
