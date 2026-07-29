@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pigskin.local/schemas/scout.json",
+  "title": "Scout Report (Normalized)",
+  "description": "Machine-queryable form of a raw scout markdown. Source-agnostic — same shape whether the raw md came from Claude, ChatGPT, Gemini, or a human. Model metadata is preserved so downstream analysis can compare sources. Grades are canonical enum strings; ordinal / one-hot / other encodings live downstream (domain layer for ordinal, analytics layer for one-hot).",
+  "type": "object",
+  "required": [
+    "scope",
+    "source",
+    "model",
+    "generator",
+    "template",
+    "generated_at"
+  ],
+  "properties": {
+    "scope": {
+      "type": "string",
+      "description": "Slug identifying the scout scope. Preseason: division slug ('afc-east'). Weekly: 'week-{N}-{team|division}'.",
+      "pattern": "^([a-z]+-[a-z]+|week-[0-9]+-[a-z0-9-]+)$"
+    },
+    "source": {
+      "type": "string",
+      "description": "Top-level source slug — matches the folder under data/. Values today: claude | chatgpt | gemini | manual (extensible; no enum constraint so new sources can be added without a schema bump).",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "model": {
+      "type": "string",
+      "description": "Specific versioned model identifier (e.g., 'claude-opus-4-7', 'gpt-4-turbo-2024-04-09', 'gemini-2.0-flash'). For manual/human authorship, use 'manual'."
+    },
+    "model_family": {
+      "type": "string",
+      "description": "Broad model family for aggregate analysis. Typically matches `source` but is separate so a source could span families (e.g., a 'lab' source running multiple families).",
+      "examples": ["claude", "chatgpt", "gemini", "manual"]
+    },
+    "generator": {
+      "type": "string",
+      "description": "Pipeline component that produced this file. LLM-authored: '<agent-name>@<template-version>' (e.g., 'scout-researcher@preseason-v1'). Hand-authored: 'manual'.",
+      "examples": ["scout-researcher@preseason-v1", "scout-researcher@weekly-v1", "manual"]
+    },
+    "template": {
+      "type": "string",
+      "enum": ["preseason-v1", "weekly-v1"]
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "citations": {
+      "type": "array",
+      "description": "Reference URLs backing claims in the scout. Extracted from the reference-link block at the bottom of the raw md; frontmatter `citations` (top-level URLs) is a subset and takes second precedence.",
+      "items": {
+        "type": "object",
+        "required": ["key", "url"],
+        "properties": {
+          "key": { "type": "string" },
+          "url": { "type": "string", "format": "uri" },
+          "title": { "type": "string" }
+        }
+      }
+    },
+    "teams": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/team" }
+    },
+    "priorities": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/priority" }
+    },
+    "streamers": {
+      "type": "array",
+      "description": "Weekly-template only. Streaming recommendations by position.",
+      "items": { "$ref": "#/$defs/streamer" }
+    },
+    "closing_notes": {
+      "type": "string",
+      "description": "Optional prose paragraph at the end of the scout — most consequential unknowns for the scope."
+    }
+  },
+
+  "allOf": [
+    {
+      "if": { "properties": { "template": { "const": "preseason-v1" } } },
+      "then": { "required": ["teams", "priorities"] }
+    },
+    {
+      "if": { "properties": { "template": { "const": "weekly-v1" } } },
+      "then": { "required": ["teams"] }
+    }
+  ],
+
+  "$defs": {
+    "grade": {
+      "type": "string",
+      "description": "Canonical grade enum. Frozen. Do NOT introduce intermediate labels; ordinal ranking lives on the domain value object downstream.",
+      "enum": ["Elite", "Above Average", "Average", "Below Average", "Weak"]
+    },
+
+    "injury_status": {
+      "type": "string",
+      "enum": ["Healthy", "Questionable", "Doubtful", "Out", "IR"]
+    },
+
+    "trend": {
+      "type": "string",
+      "enum": ["Rising", "Stable", "Falling"]
+    },
+
+    "team": {
+      "type": "object",
+      "required": ["abbr", "name"],
+      "properties": {
+        "abbr": {
+          "type": "string",
+          "pattern": "^[A-Z]{2,3}$",
+          "description": "NFL team abbreviation, e.g., 'BUF', 'KC', 'NE'."
+        },
+        "name": { "type": "string" },
+        "division": {
+          "type": "string",
+          "enum": ["AFC East", "AFC North", "AFC South", "AFC West", "NFC East", "NFC North", "NFC South", "NFC West"]
+        },
+
+        "baseline": {
+          "type": "object",
+          "description": "Prior-season baseline referenced in preseason scouts.",
+          "properties": {
+            "season": { "type": "integer" },
+            "record": { "type": "string" },
+            "points_scored": { "type": "integer" },
+            "points_allowed": { "type": "integer" },
+            "notes": { "type": "string" }
+          }
+        },
+
+        "grades": {
+          "type": "object",
+          "description": "Preseason grades. Strings only; encoding downstream.",
+          "properties": {
+            "offensive_line": { "$ref": "#/$defs/grade" },
+            "defense": { "$ref": "#/$defs/grade" },
+            "fantasy_environment": { "$ref": "#/$defs/grade" }
+          }
+        },
+
+        "verdict": {
+          "type": "string",
+          "description": "Preseason one-to-two-sentence summary."
+        },
+
+        "players": {
+          "type": "array",
+          "description": "Per-player commentary rendered verbatim from the raw md.",
+          "items": { "$ref": "#/$defs/player_note" }
+        },
+
+        "matchup": {
+          "type": "object",
+          "description": "Weekly-template only.",
+          "properties": {
+            "opponent": { "type": "string" },
+            "home_or_away": { "type": "string", "enum": ["home", "away"] },
+            "outlook": { "type": "string" }
+          }
+        },
+
+        "injuries": {
+          "type": "array",
+          "description": "Weekly-template only.",
+          "items": { "$ref": "#/$defs/injury_note" }
+        },
+
+        "trends": {
+          "type": "array",
+          "description": "Weekly-template only. Snap/target trend shifts.",
+          "items": { "$ref": "#/$defs/trend_note" }
+        },
+
+        "recommended_actions": {
+          "type": "array",
+          "description": "Weekly-template only. Start/bench/waiver recommendations.",
+          "items": { "$ref": "#/$defs/action_note" }
+        }
+      }
+    },
+
+    "player_note": {
+      "type": "object",
+      "required": ["name", "commentary"],
+      "properties": {
+        "name": { "type": "string" },
+        "position": { "type": "string" },
+        "team": { "type": "string" },
+        "tier": {
+          "type": "string",
+          "description": "Free-form tier label from the md ('QB1', 'RB1', 'streaming', etc.). Not enum-constrained; the domain layer normalizes if needed."
+        },
+        "commentary": { "type": "string" },
+        "verdict_tag": {
+          "type": "string",
+          "description": "Optional short verdict extractable from the commentary sentence."
+        }
+      }
+    },
+
+    "priority": {
+      "type": "object",
+      "required": ["rank", "player_name", "rationale"],
+      "properties": {
+        "rank": { "type": "integer", "minimum": 1 },
+        "player_name": { "type": "string" },
+        "team": { "type": "string" },
+        "rationale": { "type": "string" }
+      }
+    },
+
+    "injury_note": {
+      "type": "object",
+      "required": ["player_name", "status", "context"],
+      "properties": {
+        "player_name": { "type": "string" },
+        "position": { "type": "string" },
+        "status": { "$ref": "#/$defs/injury_status" },
+        "context": { "type": "string" }
+      }
+    },
+
+    "trend_note": {
+      "type": "object",
+      "required": ["player_name", "trend", "context"],
+      "properties": {
+        "player_name": { "type": "string" },
+        "position": { "type": "string" },
+        "trend": { "$ref": "#/$defs/trend" },
+        "context": { "type": "string" }
+      }
+    },
+
+    "action_note": {
+      "type": "object",
+      "required": ["action", "player_name", "reason"],
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["start", "bench", "waiver_add", "waiver_drop"]
+        },
+        "player_name": { "type": "string" },
+        "reason": { "type": "string" }
+      }
+    },
+
+    "streamer": {
+      "type": "object",
+      "required": ["position", "player_or_team", "opponent", "rationale"],
+      "properties": {
+        "position": {
+          "type": "string",
+          "enum": ["QB", "TE", "DST", "K"]
+        },
+        "player_or_team": { "type": "string" },
+        "opponent": { "type": "string" },
+        "rationale": { "type": "string" }
+      }
+    }
+  }
+}
