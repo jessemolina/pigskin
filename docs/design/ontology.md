@@ -637,9 +637,9 @@ One-line back-reference per ADR that shapes this ontology.
 - **ADR-006** — Mirror-only scope *(amended by ADR-010 to permit computed points from mirrored stats + rules)*
 - **ADR-007** — Domain-driven multi-source architecture; UUID identity, alias tables, DraftProfile split, no Source in domain
 - **ADR-008** — Yahoo Fantasy Sports API access gating (motivates parking per-league bucket + reducing platform dependence)
-- **ADR-010** — Calculate-path fantasy points; introduces `PlayerWeekStat` + `biz.ComputeFantasyPoints`
+- **ADR-010** — Calculate-path fantasy points; introduces `PlayerWeekStat` + `biz.ComputeFantasyPoints` *(amended by ADR-012 — FantasyPros-as-raw-stats claim retracted; source deferred to v0.2)*
 - **ADR-011** — `PlayerWeekView` supersedes `DraftProfile`; week=0/N unification
-- **ADR-012** *(queued)* — FantasyPros API as primary source
+- **ADR-012** — FantasyPros Premium API as primary numeric source for `PlayerWeekView`; retracts ADR-010's FantasyPros-as-raw-stats claim
 
 Any claim in this document should trace to one of the ADRs above (or the change protocol below).
 

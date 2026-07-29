@@ -1,9 +1,16 @@
 # ADR-010: Calculate-path fantasy points
 
-**Status:** Accepted
+**Status:** Accepted (amended by ADR-012)
 **Date:** 2026-07-28
 **Deciders:** @Jesse Molina
 **Amends:** ADR-006 (mirror-only scope)
+**Amended by:** ADR-012 — retracts the FantasyPros-as-raw-stats-source
+claim in §1 and the References section. Phase 4b (#43) surfaced that
+`/nfl/{season}/player-points` returns computed fantasy points, not raw
+stats, and no other raw-stats endpoint is exposed on the Premium tier.
+The `PlayerWeekStat` aggregate shape and `biz.ComputeFantasyPoints`
+signature stay as designed; the source becomes an open question deferred
+to v0.2 (Sleeper stats probe, nflverse, or commercial fallback).
 
 ## Context
 
@@ -62,6 +69,15 @@ them). Not scoring-format-scoped — the raw stats are league-agnostic.
 
 Sourced from FantasyPros API's `player-points` endpoint in v0.1.0
 in-season. Sleeper's stats endpoint is a fallback / secondary source.
+
+*Amended by ADR-012:* the `player-points` endpoint was verified during
+Phase 4b to return computed fantasy points per week under one scoring
+format — not the raw stats this ADR assumed. No other raw-stats
+endpoint is exposed on the Premium tier held. The
+`PlayerWeekStat` aggregate stays defined as designed; the source is
+open for v0.2 (Sleeper probe, nflverse, or commercial fallback). v0.1.0
+does not populate `PlayerWeekStat` anyway (preseason-only), so the
+schema and the biz surface land unchanged.
 
 ### 2. Biz service: `biz.ComputeFantasyPoints`
 
@@ -170,7 +186,10 @@ preseason-only and has no in-season computed points yet).
   composable per §5)
 - ADR-008 — Yahoo Fantasy Sports API access gating (motivating
   factor for reducing platform dependence on computed scores)
+- ADR-012 — FantasyPros Premium API as primary for `PlayerWeekView`;
+  **amends this ADR** by retracting the FantasyPros-as-raw-stats claim
 - `.claude/memory/notes/2026-leagues-scoring.md` — the two leagues'
   scoring rules that motivate the cross-league comparison requirement
-- FantasyPros API `/nfl/{season}/player-points` endpoint — primary
-  source for `PlayerWeekStat` in v0.1.0
+- ~~FantasyPros API `/nfl/{season}/player-points` endpoint — primary
+  source for `PlayerWeekStat` in v0.1.0~~ *(retracted; see amendment
+  and ADR-012 §6)*
