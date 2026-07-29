@@ -10,11 +10,14 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"time"
 
+	"github.com/jessemolina/pigskin/internal/api/admin"
 	"github.com/jessemolina/pigskin/internal/biz"
+	fpdata "github.com/jessemolina/pigskin/internal/data/fantasypros"
 	postgresdata "github.com/jessemolina/pigskin/internal/data/postgres"
 	"github.com/jessemolina/pigskin/internal/domain/draft"
 	"github.com/jessemolina/pigskin/internal/domain/league"
@@ -29,6 +32,7 @@ import (
 	"github.com/mentaurolabs/go-config"
 	"github.com/mentaurolabs/go-data/postgres"
 	"github.com/mentaurolabs/go-telemetry"
+	webrest "github.com/mentaurolabs/go-web/rest"
 )
 
 const name = "pigskin"
@@ -90,6 +94,20 @@ type Config struct {
 		// on every request. Set via PIGSKIN_FANTASYPROS_API_KEY.
 		APIKey  string `config:"required,mask"`
 		BaseURL string `config:"default:https://api.fantasypros.com/public/v2/json/nfl"`
+	}
+	Sync struct {
+		// Season is the NFL season pigskin syncs from FantasyPros.
+		// v0.1.0 is single-active-season; Phase 5+ may loop over seasons.
+		Season int `config:"default:2026"`
+		// Week is the FantasyPros week to sync at. 0 = preseason snapshot
+		// (draft prep); 1..22 = in-season.
+		Week int `config:"default:0"`
+		// Format is the FantasyPros scoring format enum used for the
+		// consensus-rankings and projections calls. `PPR` | `HALF` | `STD`.
+		Format string `config:"default:PPR"`
+	}
+	REST struct {
+		Port int `config:"default:8080"`
 	}
 }
 
@@ -180,6 +198,39 @@ func main() {
 		BaseURL: conf.FantasyPros.BaseURL,
 	})
 
+	// Ensure the target Season row exists — Season is canonical (asserted
+	// by pigskin, not synced) per the ontology. Idempotent via Save's
+	// UPSERT. Uses the config-driven Sync.Season so a season bump only
+	// touches env.
+	seed := &season.Season{
+		ID:            conf.Sync.Season,
+		YahooGameKey:  fmt.Sprintf("nfl.%d", conf.Sync.Season),
+		IsCurrent:     true,
+		RegularWeeks:  18,
+		PlayoffStart:  15,
+	}
+	if err := registry.Season.Save(ctx, seed); err != nil {
+		panic("seed season: " + err.Error())
+	}
+	log.Info("season seeded", "season", conf.Sync.Season)
+
+	// FantasyPros source adapters — Player and PlayerWeekView Upstreams
+	// per ADR-013. The Resolver owns player_source_ids interaction so
+	// the adapters stay unaware of postgres details.
+	fpResolver := fpdata.NewResolver(db, log)
+	fpFormat := fantasypros.ScoringFormat(conf.Sync.Format)
+	fpPlayerUp := fpdata.NewPlayerReader(fpClient, fpResolver, conf.Sync.Season, fpFormat)
+	fpViewUp := fpdata.NewPlayerWeekViewReader(fpClient, fpResolver, conf.Sync.Season, fpFormat)
+
+	// Biz SyncService — orchestrates fetch → merge → save. Phase 4e/f.
+	syncSvc := biz.NewSyncService(registry, fpPlayerUp, fpViewUp)
+
+	// REST server exposes POST /admin/sync — the sole trigger per ADR-004.
+	restServer := webrest.NewServer(log).
+		WithName("rest").
+		WithPort(conf.REST.Port).
+		Register(admin.NewService(syncSvc, log, conf.Sync.Season, conf.Sync.Week))
+
 	// Closers run in reverse registration order during shutdown. pg closes
 	// before the telemetry provider so DB spans can still be flushed while
 	// the tracer/logger providers remain live. yahooClient is added via
@@ -190,6 +241,7 @@ func main() {
 		WithShutdownTimeout(conf.App.ShutdownTimeout).
 		AddClient(yahooClient).
 		AddClient(fpClient).
+		AddServer(restServer).
 		AddCloser(pg).
 		AddCloser(provider).
 		Run()
