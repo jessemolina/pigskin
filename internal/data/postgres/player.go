@@ -23,7 +23,7 @@ func NewPlayerRepository(db *sql.DB, log *slog.Logger) *PlayerRepository {
 	return &PlayerRepository{db: db, log: log}
 }
 
-const playerColumns = `id, full_name, first_name, last_name, position, nfl_team, injury_status, bye_week, last_synced_at`
+const playerColumns = `id, full_name, first_name, last_name, position, nfl_team, injury_status, bye_week, active, last_synced_at`
 
 func scanPlayer(rs interface {
 	Scan(dest ...any) error
@@ -32,7 +32,7 @@ func scanPlayer(rs interface {
 		p       player.Player
 		byeWeek sql.NullInt64
 	)
-	if err := rs.Scan(&p.ID, &p.FullName, &p.FirstName, &p.LastName, &p.Position, &p.NFLTeam, &p.InjuryStatus, &byeWeek, &p.LastSyncedAt); err != nil {
+	if err := rs.Scan(&p.ID, &p.FullName, &p.FirstName, &p.LastName, &p.Position, &p.NFLTeam, &p.InjuryStatus, &byeWeek, &p.Active, &p.LastSyncedAt); err != nil {
 		return nil, err
 	}
 	if byeWeek.Valid {
@@ -130,8 +130,8 @@ type execer interface {
 
 func (r *PlayerRepository) saveOne(ctx context.Context, ex execer, p *player.Player) error {
 	const q = `
-		INSERT INTO players (id, full_name, first_name, last_name, position, nfl_team, injury_status, bye_week, last_synced_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+		INSERT INTO players (id, full_name, first_name, last_name, position, nfl_team, injury_status, bye_week, active, last_synced_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
 		ON CONFLICT (id) DO UPDATE SET
 			full_name      = EXCLUDED.full_name,
 			first_name     = EXCLUDED.first_name,
@@ -140,12 +140,13 @@ func (r *PlayerRepository) saveOne(ctx context.Context, ex execer, p *player.Pla
 			nfl_team       = EXCLUDED.nfl_team,
 			injury_status  = EXCLUDED.injury_status,
 			bye_week       = EXCLUDED.bye_week,
+			active         = EXCLUDED.active,
 			last_synced_at = now()`
 	var byeWeek any
 	if p.ByeWeek > 0 {
 		byeWeek = p.ByeWeek
 	}
-	if _, err := ex.ExecContext(ctx, q, p.ID, p.FullName, p.FirstName, p.LastName, p.Position, p.NFLTeam, p.InjuryStatus, byeWeek); err != nil {
+	if _, err := ex.ExecContext(ctx, q, p.ID, p.FullName, p.FirstName, p.LastName, p.Position, p.NFLTeam, p.InjuryStatus, byeWeek, p.Active); err != nil {
 		return fmt.Errorf("postgres player save %s: %w", p.ID, err)
 	}
 	return nil
