@@ -14,6 +14,15 @@ import (
 	"os"
 	"time"
 
+	"github.com/jessemolina/pigskin/internal/biz"
+	postgresdata "github.com/jessemolina/pigskin/internal/data/postgres"
+	"github.com/jessemolina/pigskin/internal/domain/draft"
+	"github.com/jessemolina/pigskin/internal/domain/league"
+	"github.com/jessemolina/pigskin/internal/domain/player"
+	"github.com/jessemolina/pigskin/internal/domain/playerlisting"
+	"github.com/jessemolina/pigskin/internal/domain/playerweekstat"
+	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
+	"github.com/jessemolina/pigskin/internal/domain/season"
 	"github.com/jessemolina/pigskin/pkg/yahoo"
 	"github.com/mentaurolabs/go-app"
 	"github.com/mentaurolabs/go-config"
@@ -124,6 +133,27 @@ func main() {
 	}
 	log.Info("postgres connected and migrated", "target", pg.Target())
 
+	// Compose the biz Registry from postgres ReadWriters wrapped in
+	// aggregate Services. Phase 4's SyncService and Phase 5's draft-prep
+	// operations take the Registry as their handle to persistent state.
+	// Blank-assigned for v0.1.0 since no consumer wires up yet; the
+	// construction itself validates the composition seam.
+	db, err := pg.DB()
+	if err != nil {
+		panic("postgres DB: " + err.Error())
+	}
+	registry := biz.NewRegistry(
+		season.NewService(postgresdata.NewSeasonRepository(db, log)),
+		player.NewService(postgresdata.NewPlayerRepository(db, log)),
+		league.NewService(postgresdata.NewLeagueRepository(db, log)),
+		playerlisting.NewService(postgresdata.NewPlayerListingRepository(db, log)),
+		draft.NewService(postgresdata.NewDraftRepository(db, log)),
+		playerweekview.NewService(postgresdata.NewPlayerWeekViewRepository(db, log)),
+		playerweekstat.NewService(postgresdata.NewPlayerWeekStatRepository(db, log)),
+	)
+	_ = registry
+	log.Info("biz registry composed", "aggregates", 7)
+
 	// Yahoo client construction is pure — no I/O. Connect fires during the
 	// go-app startup phase and verifies the token file at conf.Yahoo.TokenPath;
 	// missing/invalid tokens fail-fast with a message pointing at pigskin-auth.
@@ -140,7 +170,7 @@ func main() {
 	// the tracer/logger providers remain live. yahooClient is added via
 	// AddClient (not AddCloser) so the Manager owns both Connect (startup)
 	// and Close (shutdown); registering a struct under both kinds panics.
-	err := app.New(log).
+	err = app.New(log).
 		WithStartupTimeout(conf.App.StartupTimeout).
 		WithShutdownTimeout(conf.App.ShutdownTimeout).
 		AddClient(yahooClient).
