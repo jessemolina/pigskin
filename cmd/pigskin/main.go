@@ -23,6 +23,7 @@ import (
 	"github.com/jessemolina/pigskin/internal/domain/playerweekstat"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
 	"github.com/jessemolina/pigskin/internal/domain/season"
+	"github.com/jessemolina/pigskin/pkg/fantasypros"
 	"github.com/jessemolina/pigskin/pkg/yahoo"
 	"github.com/mentaurolabs/go-app"
 	"github.com/mentaurolabs/go-config"
@@ -83,6 +84,12 @@ type Config struct {
 		// via PIGSKIN_YAHOO_LEAGUE_ID=310077. Read by Phase 4's
 		// sync.Service; not required by Phase 3.
 		LeagueID string `config:"default:"`
+	}
+	FantasyPros struct {
+		// APIKey is the FantasyPros Premium API key. Sent as x-api-key
+		// on every request. Set via PIGSKIN_FANTASYPROS_API_KEY.
+		APIKey  string `config:"required,mask"`
+		BaseURL string `config:"default:https://api.fantasypros.com/public/v2/json/nfl"`
 	}
 }
 
@@ -165,6 +172,14 @@ func main() {
 		BaseURL:      conf.Yahoo.BaseURL,
 	})
 
+	// FantasyPros client — static x-api-key auth (ADR-012 §2). Connect
+	// during startup validates config and builds the transport chain;
+	// no live probe (an invalid key surfaces on the first real call).
+	fpClient := fantasypros.NewClient(log, fantasypros.Config{
+		APIKey:  conf.FantasyPros.APIKey,
+		BaseURL: conf.FantasyPros.BaseURL,
+	})
+
 	// Closers run in reverse registration order during shutdown. pg closes
 	// before the telemetry provider so DB spans can still be flushed while
 	// the tracer/logger providers remain live. yahooClient is added via
@@ -174,6 +189,7 @@ func main() {
 		WithStartupTimeout(conf.App.StartupTimeout).
 		WithShutdownTimeout(conf.App.ShutdownTimeout).
 		AddClient(yahooClient).
+		AddClient(fpClient).
 		AddCloser(pg).
 		AddCloser(provider).
 		Run()
