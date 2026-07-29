@@ -8,32 +8,30 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 	wire "github.com/jessemolina/pigskin/pkg/yahoo"
 )
 
-// PlayerReader satisfies player.Reader by fetching from Yahoo Fantasy
+// PlayerReader satisfies player.Upstream by fetching from Yahoo Fantasy
 // Sports. Yahoo's player endpoint is league-scoped, so the reader is
 // bound to a single league at construction; the domain Filter no longer
 // carries source-shaped fields per ADR-007.
+//
+// Per ADR-013, source adapters implement Upstream (List-only) rather
+// than Reader — pigskin never queries a source by canonical UUID.
 type PlayerReader struct {
 	yc              *wire.Client
 	leagueSourceKey string
 }
 
-// NewPlayerReader constructs a yahoo-backed Player reader bound to the
-// given Yahoo league key (e.g., "449.l.12345").
+// NewPlayerReader constructs a yahoo-backed Player upstream bound to
+// the given Yahoo league key (e.g., "449.l.12345").
 func NewPlayerReader(yc *wire.Client, leagueSourceKey string) *PlayerReader {
 	return &PlayerReader{yc: yc, leagueSourceKey: leagueSourceKey}
 }
 
-// Get is not supported by the yahoo player endpoint (which is league-scoped
-// and returns lists). Callers should use List. Present to satisfy the
-// interface.
-func (r *PlayerReader) Get(ctx context.Context, id uuid.UUID) (*player.Player, error) {
-	return nil, errors.New("yahoo player reader: Get not supported; use List")
-}
+// Static conformance check.
+var _ player.Upstream = (*PlayerReader)(nil)
 
 // List paginates through Yahoo's league player pool and translates each
 // wire.Player into a domain player.Player.

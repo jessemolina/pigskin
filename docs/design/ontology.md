@@ -631,7 +631,7 @@ One-line back-reference per ADR that shapes this ontology.
 
 - **ADR-001** — Framework stack pinned on alpha releases
 - **ADR-002** — Bounded contexts + anti-corruption seam (source integration vs. fantasy planning)
-- **ADR-003** — Reader/Writer capability split on domain repos
+- **ADR-003** — Reader/Writer capability split on domain repos *(amended by ADR-013 — introduces Upstream as a third interface for source adapters)*
 - **ADR-004** — POST as sole v0.1.0 trigger
 - **ADR-005** — Player identity source-anchored *(SUPERSEDED by ADR-007 §2)*
 - **ADR-006** — Mirror-only scope *(amended by ADR-010 to permit computed points from mirrored stats + rules)*
@@ -640,6 +640,7 @@ One-line back-reference per ADR that shapes this ontology.
 - **ADR-010** — Calculate-path fantasy points; introduces `PlayerWeekStat` + `biz.ComputeFantasyPoints` *(amended by ADR-012 — FantasyPros-as-raw-stats claim retracted; source deferred to v0.2)*
 - **ADR-011** — `PlayerWeekView` supersedes `DraftProfile`; week=0/N unification
 - **ADR-012** — FantasyPros Premium API as primary numeric source for `PlayerWeekView`; retracts ADR-010's FantasyPros-as-raw-stats claim
+- **ADR-013** — Splits `Reader` into `Reader` (canonical-store) + `Upstream` (source-adapter, List-only); amends ADR-003
 
 Any claim in this document should trace to one of the ADRs above (or the change protocol below).
 

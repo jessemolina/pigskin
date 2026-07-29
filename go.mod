@@ -6,6 +6,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/mentaurolabs/go-app v0.1.0-alpha.2
 	github.com/mentaurolabs/go-auth v0.2.0-alpha.2
+	github.com/mentaurolabs/go-check v0.1.0
 	github.com/mentaurolabs/go-config v0.1.0
 	github.com/mentaurolabs/go-data v0.1.0
 	github.com/mentaurolabs/go-telemetry v0.3.0-alpha.2

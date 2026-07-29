@@ -16,12 +16,22 @@ type Key struct {
 	ScoringFormat ScoringFormat
 }
 
-// Reader is the read-side capability for PlayerWeekView. Source adapters
-// (FantasyPros, Sleeper, Claude/ChatGPT scout loaders) implement Reader
-// as partial contributions per ADR-007 §5; postgres also implements
-// Reader as the canonical query surface.
+// Reader is the read-side capability for the canonical store — postgres
+// (and, later, a cache decorator in front of it). Keyed on the composite
+// Key; both Get and List are cheap primary-key/index reads.
 type Reader interface {
 	Get(ctx context.Context, k Key) (*PlayerWeekView, error)
+	List(ctx context.Context, filter Filter) ([]*PlayerWeekView, error)
+}
+
+// Upstream is the source-adapter capability — the anti-corruption seam
+// per ADR-002. Source adapters (FantasyPros, Sleeper, Claude/ChatGPT
+// scout loaders) implement Upstream and return partial *PlayerWeekView
+// values populated only with the fields their source knows about; biz
+// merges partials per ADR-007 §5. Upstream has no Get — sources are
+// keyed on wire-native identifiers rather than the composite canonical
+// Key. See ADR-013.
+type Upstream interface {
 	List(ctx context.Context, filter Filter) ([]*PlayerWeekView, error)
 }
 
@@ -36,7 +46,7 @@ type Writer interface {
 	SaveBatch(ctx context.Context, vs []*PlayerWeekView) error
 }
 
-// ReadWriter is the full capability.
+// ReadWriter is the full canonical-store capability.
 type ReadWriter interface {
 	Reader
 	Writer

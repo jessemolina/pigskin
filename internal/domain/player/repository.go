@@ -6,10 +6,22 @@ import (
 	"github.com/google/uuid"
 )
 
-// Reader is the read-side capability for Player. Sleeper (v0.1.0 primary
-// source) and postgres (canonical store) both implement it.
+// Reader is the read-side capability for the canonical store — postgres
+// (and, later, a cache decorator in front of it). Keyed on pigskin's
+// canonical UUID; both Get and List are cheap primary-key/index reads.
 type Reader interface {
 	Get(ctx context.Context, id uuid.UUID) (*Player, error)
+	List(ctx context.Context, filter Filter) ([]*Player, error)
+}
+
+// Upstream is the source-adapter capability — the anti-corruption seam
+// per ADR-002. Source adapters (Sleeper, FantasyPros, Yahoo, ...)
+// implement Upstream and return partial *Player values populated only
+// with the fields their source knows about; biz merges partials per
+// ADR-007 §5. Upstream has no Get — sources are keyed on wire-native
+// identifiers, and no consumer of pigskin asks a source for a specific
+// canonical UUID. See ADR-013.
+type Upstream interface {
 	List(ctx context.Context, filter Filter) ([]*Player, error)
 }
 
@@ -21,7 +33,7 @@ type Writer interface {
 	SaveBatch(ctx context.Context, ps []*Player) error
 }
 
-// ReadWriter is the full capability.
+// ReadWriter is the full canonical-store capability.
 type ReadWriter interface {
 	Reader
 	Writer
