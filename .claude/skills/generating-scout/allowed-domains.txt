@@ -1,0 +1,64 @@
+# pigskin scout-research allowed domains.
+#
+# Source of truth for both:
+#   1. scout-researcher agent — it MUST only cite URLs whose registrable
+#      domain matches an entry here (or the closest subdomain match).
+#   2. extracting-scout skill — validates every citation URL against
+#      this file and fails extraction if any citation is off-list.
+#
+# The harness's .claude/settings.local.json also gates WebFetch by
+# domain — keep the two lists in rough sync. If a domain works here
+# but the harness prompts, add it to settings.local.json's
+# permissions.allow with the WebFetch(domain:...) form.
+#
+# Format: one domain per line. Leading/trailing whitespace ignored.
+# '#' at start of line = comment. Blank lines OK.
+# Wildcards NOT supported at this layer — list explicit subdomains.
+# Include both apex + www variants where relevant.
+#
+# Trust rationale (kept terse): if a source is here, its editorial
+# process is trusted enough to cite in a pigskin scout without further
+# vetting. Adding a source is a real trust decision — do it deliberately.
+# Removing one is cheap.
+
+# ── NFL primary / official ────────────────────────────────
+nfl.com
+www.nfl.com
+operations.nfl.com
+
+# ── Team official sites (add as needed) ───────────────────
+buffalobills.com
+patriots.com
+newyorkjets.com
+miamidolphins.com
+# add more when scouts cover other divisions
+
+# ── Statistical primary sources ───────────────────────────
+pro-football-reference.com
+www.pro-football-reference.com
+
+# ── Fantasy analysis (tier: primary) ──────────────────────
+espn.com
+www.espn.com
+fantasypros.com
+www.fantasypros.com
+pff.com
+www.pff.com
+
+# ── Fantasy analysis (tier: secondary) ────────────────────
+sharpfootballanalysis.com
+www.sharpfootballanalysis.com
+ftnfantasy.com
+www.ftnfantasy.com
+rotowire.com
+www.rotowire.com
+nbcsports.com
+www.nbcsports.com
+
+# ── Beat writers / team-specific ──────────────────────────
+patspulpit.com
+www.patspulpit.com
+thephinsider.com
+www.thephinsider.com
+nypost.com
+www.nypost.com

@@ -29,6 +29,21 @@ Upgrade discipline: manual, deliberate, branch-tested. Bumps require an ADR entr
 - **Architectural decisions** → [`docs/adr/`](docs/adr/)
 - **v0.1.0 plan** → `.claude/memory/plans/v0-1-0.md` (local, gitignored)
 - **Trigger axes reference** → `.claude/memory/notes/trigger-axes-cheat-sheet.md` (local)
+- **Data pipeline skills** → [`.claude/skills/README.md`](.claude/skills/README.md) (scout generation + extraction + loading)
+
+## Data pipeline
+
+Scout data (LLM-authored team/player analysis) is a first-class source alongside FantasyPros CSVs and league-platform APIs. **Source-agnostic** by design — the pipeline treats Claude, ChatGPT, Gemini, and human-authored scouts identically. The top-level folder (`data/{source}/{year}/raw/`) names the source; the frontmatter carries the specific model version for provenance.
+
+- **`generating-scout`** → delegates to `scout-researcher` agent; writes `data/{source}/{year}/raw/{scope}.md` (default `source=claude` when Claude runs it, `--as <slug>` to override)
+- **`extracting-scout`** → LLM structured-output extraction into `data/{source}/{year}/normalized/{scope}.json` matching `schemas/scout.json`. Batch mode walks every source tree.
+- **`loading-scout`** → skeleton, unblocks when the scout aggregate lands in `internal/domain/scout/`. Will persist `source` + `model` as provenance columns so cross-model queries are first-class.
+
+**Manifest contract**: every raw md and normalized JSON carries the same provenance block — `scope`, `source`, `model`, `model_family`, `generator`, `template`, `generated_at`, `citations`. Provenance travels raw → normalized → (eventually) postgres columns.
+
+**Encoding discipline**: enum grades (`Elite | Above Average | Average | Below Average | Weak`) stay as strings through the raw + normalized layers. Ordinal encoding lives on the domain value object (`.Ordinal()`); one-hot / embeddings live in a downstream analytics layer. The extractor is deliberately dumb about encoding — the raw string is always recoverable, encodings are computed views.
+
+**Progression** (mirroring the framework-stack stress test): skills-only now → orchestrator agent → graduate stable transforms to `scripts/` → MCP-served read side. Each phase surfaces different frictions cheaply.
 
 ## Working conventions
 
