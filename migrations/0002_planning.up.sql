@@ -1,59 +1,24 @@
 -- 0002_planning.sql
 --
--- The v0.1.0 planning-context schema: Season, Player, League (with Teams
--- and LeagueSettings), PlayerListing, Draft (with DraftPicks).
+-- The per-league planning context: League (with Teams and JSONB-embedded
+-- LeagueSettings), PlayerListing, Draft (with DraftPicks), and the
+-- league-side source-alias table.
+--
+-- Aggregates here are all League-scoped — the ID chain reads
+-- Season → League → { Team, PlayerListing, Draft → DraftPick }.
 --
 -- Design choices:
---   * Canonical UUID ids per ADR-007 (Player, League, Team, Draft).
---     Source-native external keys (Yahoo player keys, Sleeper player ids,
---     etc.) live in the alias tables introduced by migration 0003; no
---     source vocabulary appears in these tables.
---   * Season keeps a natural int primary key (the four-digit year).
---   * Composite natural keys for PlayerListing (league_id, player_id) and
---     DraftPick (draft_id, pick_number).
---   * Hot fields (position, adp, availability, ranking) are normalized
---     columns for direct filter/sort; irregular configuration (league
---     scoring/roster) stays as JSONB.
+--   * League and Draft use synthetic UUIDs per ADR-007.
+--   * Draft.league_id UNIQUE enforces one Draft per League.
+--   * Composite natural keys for PlayerListing (league_id, player_id)
+--     and DraftPick (draft_id, pick_number).
+--   * Hot fields (adp, availability, ranking) are normalized columns for
+--     direct filter/sort; irregular league configuration (scoring +
+--     roster) stays as JSONB per ADR-007's hybrid schema call.
 --   * ON DELETE CASCADE follows aggregate boundaries: dropping a League
---     cascades to its Teams and (transitively) its Drafts + PlayerListings.
---   * Sync order is enforced by referential integrity: Season before
+--     cascades to Teams, and transitively to Drafts + PlayerListings.
+--   * Sync order is enforced by referential integrity — Season before
 --     League before Team before PlayerListing/Draft.
-
--- ─────────────────────────────────────────────────────────
--- Seasons
--- ─────────────────────────────────────────────────────────
-
-CREATE TABLE seasons (
-    id             INT PRIMARY KEY,
-    yahoo_game_key TEXT UNIQUE NOT NULL,
-    is_current     BOOLEAN NOT NULL DEFAULT FALSE,
-    regular_weeks  INT NOT NULL,
-    playoff_start  INT NOT NULL,
-    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- At most one season may be flagged current.
-CREATE UNIQUE INDEX seasons_only_one_current
-    ON seasons ((TRUE)) WHERE is_current;
-
--- ─────────────────────────────────────────────────────────
--- Players
--- ─────────────────────────────────────────────────────────
-
-CREATE TABLE players (
-    id             UUID PRIMARY KEY,
-    full_name      TEXT NOT NULL,
-    first_name     TEXT NOT NULL,
-    last_name      TEXT NOT NULL,
-    position       TEXT NOT NULL,
-    nfl_team       TEXT NOT NULL,
-    injury_status  TEXT NOT NULL DEFAULT 'healthy',
-    bye_week       INT,
-    last_synced_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX players_position ON players (position);
-CREATE INDEX players_nfl_team ON players (nfl_team);
 
 -- ─────────────────────────────────────────────────────────
 -- Leagues (+ LeagueSettings inline via JSONB)
@@ -143,3 +108,16 @@ CREATE TABLE draft_picks (
 
 CREATE INDEX draft_picks_team   ON draft_picks (team_id);
 CREATE INDEX draft_picks_player ON draft_picks (player_id);
+
+-- ─────────────────────────────────────────────────────────
+-- League source-id alias table (ADR-007)
+-- ─────────────────────────────────────────────────────────
+
+CREATE TABLE league_source_ids (
+    source    TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    league_id UUID NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+    PRIMARY KEY (source, source_id)
+);
+
+CREATE INDEX league_source_ids_league ON league_source_ids (league_id);

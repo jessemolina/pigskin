@@ -53,6 +53,11 @@ type Player struct {
 	// player_season_attributes per docs/design/ontology.md#3.
 	ByeWeek int
 
+	// Active flags the roster-status of a Player — false for retired,
+	// released, or otherwise not on any NFL roster. Distinct from
+	// InjuryStatus, which describes availability for the next game.
+	Active bool
+
 	LastSyncedAt time.Time
 }
 
