@@ -11,7 +11,7 @@ require (
 	github.com/mentaurolabs/go-config v0.1.0
 	github.com/mentaurolabs/go-data v0.1.0
 	github.com/mentaurolabs/go-telemetry v0.3.0-alpha.2
-	github.com/mentaurolabs/go-web v0.4.0-alpha.4
+	github.com/mentaurolabs/go-web v0.4.0-alpha.5
 	golang.org/x/oauth2 v0.36.0
 )
 

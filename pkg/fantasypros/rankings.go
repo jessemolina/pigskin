@@ -30,6 +30,12 @@ const (
 	// RankingsRoS is rest-of-season rankings, populated during the
 	// in-season weeks (not week=0).
 	RankingsRoS RankingsType = "RoS"
+	// RankingsADP returns players ranked by Average Draft Position.
+	// The rank_ecr field is the ADP-order rank; rank_ave carries the
+	// decimal ADP (e.g. 1.25 = drafted 1st or 2nd overall on average);
+	// rank_std carries ADP dispersion. Position=ALL is required — the
+	// endpoint returns empty rows for position=OP.
+	RankingsADP RankingsType = "ADP"
 )
 
 // Position is a FantasyPros-recognized position slice. `OP` returns the
@@ -39,6 +45,10 @@ type Position string
 
 const (
 	PositionOP  Position = "OP"
+	// PositionALL is the "all positions" cross-slice — used with
+	// type=ADP where OP returns empty. On draft-type rankings, OP is
+	// the preferred cross-slice (returns the ordered draft board).
+	PositionALL Position = "ALL"
 	PositionQB  Position = "QB"
 	PositionRB  Position = "RB"
 	PositionWR  Position = "WR"

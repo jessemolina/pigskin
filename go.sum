@@ -128,6 +128,8 @@ github.com/mentaurolabs/go-telemetry v0.3.0-alpha.2 h1:vcLr7s2Hqvj7o/tJOBXcmfTt/
 github.com/mentaurolabs/go-telemetry v0.3.0-alpha.2/go.mod h1:6EKW/vYzncyAtREwoisOq7W0DNlE5TxOEONABgYjrPY=
 github.com/mentaurolabs/go-web v0.4.0-alpha.4 h1:1nRKfDhrg/PJRmX4y70ICcwYwzAzx9BiIsFhLSGwx+k=
 github.com/mentaurolabs/go-web v0.4.0-alpha.4/go.mod h1:45+WY0G3uzunBTI5vTgfGni14o7hLGZGc1wzOjLvCkA=
+github.com/mentaurolabs/go-web v0.4.0-alpha.5 h1:EWrqPNnT1ubmTjNyrwyHdrQ/pXCmCZw5nrgN2UdUbEU=
+github.com/mentaurolabs/go-web v0.4.0-alpha.5/go.mod h1:45+WY0G3uzunBTI5vTgfGni14o7hLGZGc1wzOjLvCkA=
 github.com/moby/docker-image-spec v1.3.1 h1:jMKff3w6PgbfSa69GfNg+zN/XLhfXJGnEx3Nl2EsFP0=
 github.com/moby/docker-image-spec v1.3.1/go.mod h1:eKmb5VW8vQEh/BAr2yvVNvuiJuY6UIocYsFu/DxxRpo=
 github.com/moby/go-archive v0.2.0 h1:zg5QDUM2mi0JIM9fdQZWC7U8+2ZfixfTYoHL7rWUcP8=

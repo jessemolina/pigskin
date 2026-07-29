@@ -174,7 +174,7 @@ Player
 ├── InjuryStatus  (value object — snapshot; per-week refinement lives in PlayerWeekView context)
 ├── ByeWeek       (season-scoped attribute — see nuance)
 ├── Active        (bool)
-└── LastUpdatedAt (timestamp)
+└── LastSyncedAt  (timestamp)
 ```
 
 - **Identity**: synthetic UUID owned by pigskin (ADR-007 §2). Source keys (`sleeper_id`, `yahoo_player_key`, `espn_id`) live in `player_source_ids`; adapters resolve them to `Player.ID` on translate.
@@ -202,7 +202,7 @@ PlayerWeekView
 ├── RankMin / RankMax     (int — expert-panel spread)
 ├── RankStdDev            (float)
 ├── PositionRank          (int)
-├── Tier                  (int — FantasyPros k-means tier at this grain)
+├── NumericTier           (int — FantasyPros k-means tier at this grain; disambiguated from the narrative Tier value object below)
 │
 │  # Draft-only (populated week=0)
 ├── ADP                   (float — consensus average draft position)
@@ -225,7 +225,7 @@ PlayerWeekView
 ├── TeamDefenseGrade      (Grade value object)
 ├── TeamFantasyEnvGrade   (Grade value object)
 │
-└── LastUpdatedAt         (timestamp)
+└── LastSyncedAt         (timestamp)
 ```
 
 - **Identity**: composite `(SeasonID, Week, PlayerID, ScoringFormat)`. See ADR-011 for the week=0/N unification.
@@ -272,7 +272,7 @@ PlayerWeekStat
 ├── Sacks / Ints / FumRec / TDsDefensive
 ├── Safeties / PointsAllowed / YardsAllowed
 │
-└── LastUpdatedAt      (timestamp)
+└── LastSyncedAt      (timestamp)
 ```
 
 - **Identity**: composite `(SeasonID, Week, PlayerID)`. Not `ScoringFormat`-scoped — raw stats are league-agnostic.
@@ -298,7 +298,7 @@ League
 ├── DraftStatus     (value object: predraft | in_progress | complete)
 ├── Settings        (LeagueSettings entity, embedded)
 ├── Teams           ([]Team entities)
-└── LastUpdatedAt   (timestamp)
+└── LastSyncedAt   (timestamp)
 ```
 
 - **Identity**: synthetic UUID owned by pigskin (ADR-007). Source keys (`yahoo_league_key`, ESPN league id) live in `league_source_ids`. A single canonical League may have multiple source aliases if mirrored by more than one adapter.
@@ -379,7 +379,7 @@ PlayerListing
 ├── OwnershipPct            (fraction of THIS league's teams that own them)
 ├── Availability            (Availability value object)
 ├── OnTeamID                (FK → Team, nullable — set when drafted)
-└── LastUpdatedAt           (timestamp)
+└── LastSyncedAt           (timestamp)
 ```
 
 - **Identity**: composite `(LeagueID, PlayerID)`
@@ -641,6 +641,7 @@ One-line back-reference per ADR that shapes this ontology.
 - **ADR-011** — `PlayerWeekView` supersedes `DraftProfile`; week=0/N unification
 - **ADR-012** — FantasyPros Premium API as primary numeric source for `PlayerWeekView`; retracts ADR-010's FantasyPros-as-raw-stats claim
 - **ADR-013** — Splits `Reader` into `Reader` (canonical-store) + `Upstream` (source-adapter, List-only); amends ADR-003
+- **Additive reconcile (2026-07)** — this doc's aggregate diagrams renamed `LastUpdatedAt` → `LastSyncedAt` across every aggregate (mirror-only semantics make "synced" the truer verb; code was already right) and `PlayerWeekView.Tier` → `NumericTier` (disambiguates from the narrative `Tier` value object). No ADR — additive naming alignment per this doc's change protocol.
 
 Any claim in this document should trace to one of the ADRs above (or the change protocol below).
 
