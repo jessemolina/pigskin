@@ -42,3 +42,6 @@ tmp/
 # testdata/README.md recipe. Stay local; treat as "another raw upstream
 # source" per the /data/ convention above.
 pkg/*/testdata/*.json
+
+# Task runner cache.
+.task/

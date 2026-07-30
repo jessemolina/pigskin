@@ -1,0 +1,18 @@
+version: v2
+
+# Codegen mirrors the org standard shown in ../go-web/examples/connect
+# and ../service-cookbook — local plugins, module-stripped output paths.
+#
+# `module=` on each plugin strips the module prefix from go_package so
+# generated files land at pkg/pigskinv1/… not
+# pkg/pigskinv1/api/pigskin/v1/…
+plugins:
+  - local: protoc-gen-go
+    out: .
+    opt:
+      - module=github.com/jessemolina/pigskin
+
+  - local: protoc-gen-connect-go
+    out: .
+    opt:
+      - module=github.com/jessemolina/pigskin
