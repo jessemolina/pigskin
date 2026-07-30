@@ -8,8 +8,10 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jessemolina/pigskin/internal/domain/league"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
+	"github.com/jessemolina/pigskin/internal/domain/projectedplayerweek"
 )
 
 const draftEps = 1e-6
@@ -404,7 +406,7 @@ func TestBuildBoard_HappyPath(t *testing.T) {
 		player.NewService(&readerPlayerFake{rows: players}),
 		nil, nil, nil,
 		playerweekview.NewService(&readerViewFake{rows: views}),
-		nil,
+		nil, nil,
 	)
 
 	board, err := BuildBoard(context.Background(), reg, BoardOptions{
@@ -442,7 +444,7 @@ func TestBuildBoard_DropsUnmatchedViews(t *testing.T) {
 	}
 	reg := NewRegistry(nil,
 		player.NewService(&readerPlayerFake{rows: players}), nil, nil, nil,
-		playerweekview.NewService(&readerViewFake{rows: views}), nil,
+		playerweekview.NewService(&readerViewFake{rows: views}), nil, nil,
 	)
 
 	board, err := BuildBoard(context.Background(), reg, BoardOptions{Roster: FratasyRoster()})
@@ -466,7 +468,7 @@ func TestBuildBoard_UndraftedFilteredByDefault(t *testing.T) {
 	}
 	reg := NewRegistry(nil,
 		player.NewService(&readerPlayerFake{rows: players}), nil, nil, nil,
-		playerweekview.NewService(&readerViewFake{rows: views}), nil,
+		playerweekview.NewService(&readerViewFake{rows: views}), nil, nil,
 	)
 
 	// Default: IncludeUndrafted=false → undrafted row dropped.
@@ -488,5 +490,160 @@ func TestBuildBoard_UndraftedFilteredByDefault(t *testing.T) {
 	}
 	if len(board) != 2 {
 		t.Errorf("include undrafted: len=%d, want 2", len(board))
+	}
+}
+
+// readerProjectedFake implements projectedplayerweek.ReadWriter for
+// BuildBoard tests. Only List is exercised.
+type readerProjectedFake struct {
+	rows []*projectedplayerweek.ProjectedPlayerWeek
+}
+
+func (f *readerProjectedFake) Get(context.Context, projectedplayerweek.Key) (*projectedplayerweek.ProjectedPlayerWeek, error) {
+	return nil, errors.New("readerProjectedFake: Get not used")
+}
+func (f *readerProjectedFake) List(context.Context, projectedplayerweek.Filter) ([]*projectedplayerweek.ProjectedPlayerWeek, error) {
+	return f.rows, nil
+}
+func (f *readerProjectedFake) Save(context.Context, *projectedplayerweek.ProjectedPlayerWeek) error {
+	return errors.New("readerProjectedFake: Save not used")
+}
+func (f *readerProjectedFake) SaveBatch(context.Context, []*projectedplayerweek.ProjectedPlayerWeek) error {
+	return errors.New("readerProjectedFake: SaveBatch not used")
+}
+
+// TestBuildBoard_LeagueScopedOverride validates the #58 compute path:
+// when opts.LeagueScoping is set, skill-position rows get
+// ProjectedPoints recomputed via raw stats × league rules; K/DEF rows
+// keep their upstream PPR value; LeagueRank / LeaguePositionRank are
+// populated on every row from the resulting VOR ordering.
+func TestBuildBoard_LeagueScopedOverride(t *testing.T) {
+	rbID, wrID, qbID := uuid.New(), uuid.New(), uuid.New()
+	players := []*player.Player{
+		{ID: qbID, FullName: "Josh Allen", Position: player.PositionQB},
+		{ID: rbID, FullName: "Bijan", Position: player.PositionRB},
+		{ID: wrID, FullName: "Jefferson", Position: player.PositionWR},
+	}
+	// Seed PWVs with FantasyPros PPR projections. Under Tacos rules
+	// (rushing 1/8, receiving 1/15) the values will diverge.
+	views := []*playerweekview.PlayerWeekView{
+		{PlayerID: qbID, RankECR: 5, ADP: 20, ProjectedPoints: 400, ScoringFormat: playerweekview.ScoringPPR},
+		{PlayerID: rbID, RankECR: 12, ADP: 2, ProjectedPoints: 300, ScoringFormat: playerweekview.ScoringPPR},
+		{PlayerID: wrID, RankECR: 4, ADP: 4, ProjectedPoints: 320, ScoringFormat: playerweekview.ScoringPPR},
+	}
+	// Raw projections tuned so Tacos-compute pushes RB up and WR down.
+	// Bijan: 1500 rush + 6 rush TDs + 40 rec → 1500/8 + 6*6 + 40 = 263.5
+	// Jefferson: pure-target WR — 100 rec + 1400 rec yds + 8 rec TDs
+	//                              → 100 + 1400/15 + 48 ≈ 241.3
+	// Allen: 4000 pass + 32 pass TDs + 550 rush + 12 rush TDs
+	//        → 4000/25 + 32*6 + 550/8 + 12*6 = 160 + 192 + 68.75 + 72 = 492.75
+	projs := []*projectedplayerweek.ProjectedPlayerWeek{
+		{PlayerID: qbID, PassYards: 4000, PassTDs: 32, RushYards: 550, RushTDs: 12},
+		{PlayerID: rbID, RushYards: 1500, RushTDs: 6, Receptions: 40, RecYards: 40},
+		{PlayerID: wrID, Receptions: 100, RecYards: 1400, RecTDs: 8},
+	}
+
+	reg := NewRegistry(
+		nil,
+		player.NewService(&readerPlayerFake{rows: players}),
+		nil, nil, nil,
+		playerweekview.NewService(&readerViewFake{rows: views}),
+		nil,
+		projectedplayerweek.NewService(&readerProjectedFake{rows: projs}),
+	)
+
+	scoring := tacosScoringForTest()
+	lg := &league.League{Name: "Tacos", Settings: league.LeagueSettings{Scoring: *scoring}}
+
+	board, err := BuildBoard(context.Background(), reg, BoardOptions{
+		SeasonID:      2026,
+		Week:          0,
+		ScoringFormat: playerweekview.ScoringPPR,
+		Roster:        FratasyRoster(),
+		LeagueScoping: lg,
+	})
+	if err != nil {
+		t.Fatalf("BuildBoard: %v", err)
+	}
+	if len(board) != 3 {
+		t.Fatalf("board length = %d, want 3", len(board))
+	}
+
+	byName := map[string]*AnnotatedView{}
+	for _, av := range board {
+		byName[av.Player.FullName] = av
+	}
+
+	// ProjectedPoints came from the Tacos compute path, not the PWV
+	// upstream value.
+	wantAllen := 4000.0/25.0 + 32*6 + 550.0/8.0 + 12*6
+	wantBijan := 1500.0/8.0 + 6*6 + 40 + 40.0/15.0
+	wantJeff := 100 + 1400.0/15.0 + 8*6
+	if !approx(byName["Josh Allen"].View.ProjectedPoints, wantAllen) {
+		t.Errorf("Allen ProjectedPoints = %v, want ~%v", byName["Josh Allen"].View.ProjectedPoints, wantAllen)
+	}
+	if !approx(byName["Bijan"].View.ProjectedPoints, wantBijan) {
+		t.Errorf("Bijan ProjectedPoints = %v, want ~%v", byName["Bijan"].View.ProjectedPoints, wantBijan)
+	}
+	if !approx(byName["Jefferson"].View.ProjectedPoints, wantJeff) {
+		t.Errorf("Jefferson ProjectedPoints = %v, want ~%v", byName["Jefferson"].View.ProjectedPoints, wantJeff)
+	}
+
+	// LeagueRank populated (1-indexed by VOR desc). With only one player
+	// at each position, VOR = ProjectedPoints - self, which zeros out;
+	// this test asserts that the annotations RAN (nonzero rank fields)
+	// rather than asserting a specific overall ordering (which depends
+	// on the smoothing math when the cohort is degenerate).
+	for _, av := range board {
+		if av.LeagueRank < 1 || av.LeagueRank > 3 {
+			t.Errorf("%s LeagueRank = %d, want in 1..3", av.Player.FullName, av.LeagueRank)
+		}
+		if av.LeaguePositionRank != 1 {
+			t.Errorf("%s LeaguePositionRank = %d, want 1 (sole player at position)", av.Player.FullName, av.LeaguePositionRank)
+		}
+	}
+}
+
+// TestBuildBoard_NoLeagueScopingLeavesProjectionsUnchanged ensures the
+// no-scope path (fratasy) preserves the FantasyPros PPR values byte-for-
+// byte and skips the league-rank annotations.
+func TestBuildBoard_NoLeagueScopingLeavesProjectionsUnchanged(t *testing.T) {
+	rbID := uuid.New()
+	players := []*player.Player{
+		{ID: rbID, FullName: "Bijan", Position: player.PositionRB},
+	}
+	views := []*playerweekview.PlayerWeekView{
+		{PlayerID: rbID, RankECR: 12, ADP: 1.75, ProjectedPoints: 369.88, ScoringFormat: playerweekview.ScoringPPR},
+	}
+	// Projections seeded but should NOT be consulted — no LeagueScoping.
+	projs := []*projectedplayerweek.ProjectedPlayerWeek{
+		{PlayerID: rbID, RushYards: 9999, RushTDs: 99},
+	}
+	reg := NewRegistry(
+		nil,
+		player.NewService(&readerPlayerFake{rows: players}),
+		nil, nil, nil,
+		playerweekview.NewService(&readerViewFake{rows: views}),
+		nil,
+		projectedplayerweek.NewService(&readerProjectedFake{rows: projs}),
+	)
+
+	board, err := BuildBoard(context.Background(), reg, BoardOptions{
+		SeasonID:      2026,
+		Week:          0,
+		ScoringFormat: playerweekview.ScoringPPR,
+		Roster:        FratasyRoster(),
+	})
+	if err != nil {
+		t.Fatalf("BuildBoard: %v", err)
+	}
+	if len(board) != 1 {
+		t.Fatalf("board length = %d, want 1", len(board))
+	}
+	if !approx(board[0].View.ProjectedPoints, 369.88) {
+		t.Errorf("no-scope path mutated ProjectedPoints: %v", board[0].View.ProjectedPoints)
+	}
+	if board[0].LeagueRank != 0 || board[0].LeaguePositionRank != 0 {
+		t.Errorf("no-scope path populated LeagueRank/PositionRank: %d/%d", board[0].LeagueRank, board[0].LeaguePositionRank)
 	}
 }

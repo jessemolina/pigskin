@@ -7,6 +7,7 @@ import (
 
 	"github.com/jessemolina/pigskin/internal/domain/league"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekstat"
+	"github.com/jessemolina/pigskin/internal/domain/projectedplayerweek"
 )
 
 // scoreEpsilon is the floating-point tolerance for compute results —
@@ -202,6 +203,53 @@ func TestComputeFantasyPoints_NilInputs(t *testing.T) {
 		t.Errorf("nil stat: got %v, want 0", got)
 	}
 	if got := ComputeFantasyPoints(stat, nil); got != 0 {
+		t.Errorf("nil scoring: got %v, want 0", got)
+	}
+}
+
+// TestComputeProjectedFantasyPoints_TacosDualThreatQB exercises the
+// float-input compute path against the Tacos ruleset. The expected value
+// tracks ComputeFantasyPoints under equivalent int inputs — the two
+// functions share arithmetic shape and diverge only on the input type.
+func TestComputeProjectedFantasyPoints_Tacos(t *testing.T) {
+	scoring := tacosScoringForTest()
+
+	table := check.NewTable(
+		check.WithPureFunc[*projectedplayerweek.ProjectedPlayerWeek, float64](func(pw *projectedplayerweek.ProjectedPlayerWeek) float64 {
+			return ComputeProjectedFantasyPoints(pw, scoring)
+		}),
+		check.WithEvaluator[*projectedplayerweek.ProjectedPlayerWeek, float64](check.ApproximateEpsilon(scoreEpsilon)),
+	)
+	table.Add(
+		// Dual-threat QB — same shape as the actuals compute path.
+		check.NewCase("dual-threat QB projection",
+			&projectedplayerweek.ProjectedPlayerWeek{PassYards: 250, PassTDs: 2, RushYards: 50},
+			250.0/25.0+2*6+50.0/8.0),
+
+		// Volume WR — receptions × 1 (PPR) + yardage rate + TDs.
+		check.NewCase("volume WR projection",
+			&projectedplayerweek.ProjectedPlayerWeek{Receptions: 10, RecYards: 100, RecTDs: 1},
+			10+100.0/15.0+6),
+
+		// Full-season float projections retain precision.
+		check.NewCase("season-long QB projection",
+			&projectedplayerweek.ProjectedPlayerWeek{PassYards: 4287.3, PassTDs: 32.4, RushYards: 512.6, RushTDs: 4.1, PassInts: 12.7},
+			4287.3/25.0+32.4*6+512.6/8.0+4.1*6+12.7*-2),
+	)
+	table.Run(t)
+}
+
+// TestComputeProjectedFantasyPoints_NilInputs mirrors the sibling nil
+// guard on ComputeFantasyPoints — heterogeneous inputs stay on standard
+// testing per the check.md rules.
+func TestComputeProjectedFantasyPoints_NilInputs(t *testing.T) {
+	scoring := tacosScoringForTest()
+	pw := &projectedplayerweek.ProjectedPlayerWeek{PassYards: 100}
+
+	if got := ComputeProjectedFantasyPoints(nil, scoring); got != 0 {
+		t.Errorf("nil pw: got %v, want 0", got)
+	}
+	if got := ComputeProjectedFantasyPoints(pw, nil); got != 0 {
 		t.Errorf("nil scoring: got %v, want 0", got)
 	}
 }

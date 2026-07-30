@@ -1,8 +1,11 @@
 package biz
 
 import (
+	"math"
+
 	"github.com/jessemolina/pigskin/internal/domain/league"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekstat"
+	"github.com/jessemolina/pigskin/internal/domain/projectedplayerweek"
 )
 
 // ComputeFantasyPoints applies a league's [league.ScoringSettings] to a
@@ -94,4 +97,75 @@ func isDefensiveLine(stat *playerweekstat.PlayerWeekStat) bool {
 		stat.DefensiveTDs > 0 ||
 		stat.Safeties > 0 ||
 		stat.YardsAllowed > 0
+}
+
+// ComputeProjectedFantasyPoints applies a league's [league.ScoringSettings]
+// to a [projectedplayerweek.ProjectedPlayerWeek] and returns the expected
+// fantasy points.
+//
+// Sibling to [ComputeFantasyPoints]: same arithmetic shape, float inputs
+// throughout because projections are expected values (e.g., 4287.3
+// passing yards). Reusing [ComputeFantasyPoints] with int-rounded fields
+// would drop sub-yard fractions the projection carries; a projection is
+// worth being computed at full precision.
+//
+// Yardage-bracket bonuses (400+ pass yd game, 125+ rush yd game, etc.)
+// require a per-game distribution which the base projections endpoint
+// does not publish — the FantasyPros bonus fields feeding those brackets
+// are captured by a follow-up (issue #59). Callers get zero contribution
+// from PointsPerPassBonus / PointsPerRushBonus / PointsPerRecBonus until
+// that lands.
+//
+// Explosive-play (40+ yd) awards similarly require a per-game count that
+// the projections endpoint does not publish — approximation is issue
+// #60. Zero contribution today.
+//
+// Defense points-allowed brackets are skipped: FantasyPros publishes a
+// 7-bucket distribution rather than a single points-allowed value, and
+// the bracket table wants a single value. A follow-up may translate the
+// bucket distribution to an expected-bonus contribution.
+func ComputeProjectedFantasyPoints(pw *projectedplayerweek.ProjectedPlayerWeek, scoring *league.ScoringSettings) float64 {
+	if pw == nil || scoring == nil {
+		return 0
+	}
+
+	pts := 0.0
+
+	// Passing.
+	pts += pw.PassYards * scoring.PointsPerPassYard
+	pts += pw.PassTDs * scoring.PointsPerPassTD
+	pts += pw.PassInts * scoring.PointsPerInt
+
+	// Rushing.
+	pts += pw.RushYards * scoring.PointsPerRushYard
+	pts += pw.RushTDs * scoring.PointsPerRushTD
+
+	// Receiving.
+	pts += pw.RecYards * scoring.PointsPerRecYard
+	pts += pw.RecTDs * scoring.PointsPerRecTD
+	pts += pw.Receptions * scoring.PointsPerReception
+
+	// Misc offense.
+	pts += pw.Fumbles * scoring.PointsPerFumbleLost
+	pts += pw.TwoPointConversions * scoring.PointsPerTwoPointConversion
+
+	// Kicking — totals only; distance-split contributions collapse to
+	// the mean of the three brackets, weighted by no data. For MVP we
+	// use the 0-39 rate as a proxy (most FGs are short); if this shows
+	// up as a material distortion, a distance-split projection aggregate
+	// is the fix.
+	pts += pw.FGMade * scoring.PointsPerFGMade0to39
+	pts += pw.XPMade * scoring.PointsPerXP
+
+	// Defense / Special Teams.
+	pts += pw.Sacks * scoring.PointsPerSack
+	pts += pw.Ints * scoring.PointsPerDefInt
+	pts += pw.FumRec * scoring.PointsPerFumRec
+	pts += pw.DefensiveTDs * scoring.PointsPerDefensiveTD
+	pts += pw.Safeties * scoring.PointsPerSafety
+
+	// Guard against IEEE 754 noise on the wire boundary; annotators
+	// downstream compare against real thresholds (tier breaks) that
+	// won't survive residual e-16 tails.
+	return math.Round(pts*1e6) / 1e6
 }

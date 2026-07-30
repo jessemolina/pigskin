@@ -205,6 +205,7 @@ func writeBoardCSV(w io.Writer, board []*biz.AnnotatedView) error {
 		"full_name", "position", "nfl_team", "bye_week", "injury_status",
 		"rank_ecr", "position_rank", "adp", "adp_delta", "numeric_tier",
 		"projected_points", "vor",
+		"league_rank", "league_position_rank",
 		"tier_break", "tier_break_pts",
 		"team_ol", "team_defense", "team_env",
 		"scout_tag",
@@ -226,6 +227,8 @@ func writeBoardCSV(w io.Writer, board []*biz.AnnotatedView) error {
 			strconv.Itoa(v.View.NumericTier),
 			fmt.Sprintf("%.2f", v.View.ProjectedPoints),
 			fmt.Sprintf("%.2f", v.VOR),
+			leagueRankCell(v.LeagueRank),
+			leagueRankCell(v.LeaguePositionRank),
 			strconv.FormatBool(v.TierBreak),
 			fmt.Sprintf("%.2f", v.TierBreakPts),
 			gradeCell(v.View.TeamOLGrade),
@@ -239,6 +242,16 @@ func writeBoardCSV(w io.Writer, board []*biz.AnnotatedView) error {
 	}
 	cw.Flush()
 	return cw.Error()
+}
+
+// leagueRankCell renders a LeagueRank / LeaguePositionRank value for CSV
+// output. Zero is emitted as blank so the CSV reader can distinguish
+// "no league scope in play" from a legitimate rank.
+func leagueRankCell(rank int) string {
+	if rank == 0 {
+		return ""
+	}
+	return strconv.Itoa(rank)
 }
 
 // gradeCell renders a Grade for CSV output. Recognized grades emit

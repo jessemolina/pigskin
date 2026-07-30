@@ -8,6 +8,7 @@ import (
 	"github.com/jessemolina/pigskin/internal/domain/league"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
+	"github.com/jessemolina/pigskin/internal/domain/projectedplayerweek"
 )
 
 // SyncService orchestrates ingest from source-integration adapters into
@@ -23,23 +24,27 @@ type SyncService struct {
 	leagueUp league.Upstream
 	playerUp player.Upstream
 	viewUp   playerweekview.Upstream
+	projUp   projectedplayerweek.Upstream
 }
 
 // NewSyncService constructs a SyncService against the given Registry
 // and source Upstreams. In v0.1.0 leagueUp is the file adapter and
-// playerUp/viewUp come from internal/data/fantasypros/. leagueUp may
-// be nil; SyncLeagues becomes a no-op in that mode.
-func NewSyncService(r *Registry, leagueUp league.Upstream, playerUp player.Upstream, viewUp playerweekview.Upstream) *SyncService {
-	return &SyncService{registry: r, leagueUp: leagueUp, playerUp: playerUp, viewUp: viewUp}
+// playerUp/viewUp/projUp come from internal/data/fantasypros/. leagueUp
+// may be nil; SyncLeagues becomes a no-op in that mode. projUp may also
+// be nil; SyncProjectedPlayerWeek becomes a no-op so the pipeline stays
+// runnable while wiring is in flight.
+func NewSyncService(r *Registry, leagueUp league.Upstream, playerUp player.Upstream, viewUp playerweekview.Upstream, projUp projectedplayerweek.Upstream) *SyncService {
+	return &SyncService{registry: r, leagueUp: leagueUp, playerUp: playerUp, viewUp: viewUp, projUp: projUp}
 }
 
 // SyncResult reports the counts and duration of a SyncAll pass. Emitted
 // to the operator via the /admin/sync endpoint and to structured logs.
 type SyncResult struct {
-	Leagues         int           `json:"leagues"`
-	Players         int           `json:"players"`
-	PlayerWeekViews int           `json:"player_week_views"`
-	Duration        time.Duration `json:"duration_ns"`
+	Leagues              int           `json:"leagues"`
+	Players              int           `json:"players"`
+	PlayerWeekViews      int           `json:"player_week_views"`
+	ProjectedPlayerWeeks int           `json:"projected_player_weeks"`
+	Duration             time.Duration `json:"duration_ns"`
 }
 
 // SyncAll runs the whole cross-league ingest in dependency order:
@@ -68,6 +73,12 @@ func (s *SyncService) SyncAll(ctx context.Context, seasonID, week int) (SyncResu
 		return r, fmt.Errorf("sync player_week_views: %w", err)
 	}
 	r.PlayerWeekViews = n
+
+	n, err = s.SyncProjectedPlayerWeek(ctx, seasonID, week)
+	if err != nil {
+		return r, fmt.Errorf("sync projected_player_weeks: %w", err)
+	}
+	r.ProjectedPlayerWeeks = n
 
 	r.Duration = time.Since(start)
 	return r, nil
@@ -152,4 +163,30 @@ func (s *SyncService) SyncPlayerWeekView(ctx context.Context, seasonID, week int
 		return 0, fmt.Errorf("save batch: %w", err)
 	}
 	return len(views), nil
+}
+
+// SyncProjectedPlayerWeek walks the FantasyPros ProjectedPlayerWeek
+// Upstream for the given (season, week), and persists via
+// projectedplayerweek.Service.SaveBatch. Nil Upstream returns (0, nil)
+// so a v0.1.0 deployment without the projection wiring still boots and
+// serves the non-league-scoped board.
+//
+// Single-source in v0.1.0 — no merge is required. When a second
+// projection source lands, fold in the PartialProjectedPlayerWeek /
+// MergePriority pattern PlayerWeekView already uses.
+func (s *SyncService) SyncProjectedPlayerWeek(ctx context.Context, seasonID, week int) (int, error) {
+	if s.projUp == nil {
+		return 0, nil
+	}
+	partials, err := s.projUp.List(ctx, projectedplayerweek.Filter{SeasonID: seasonID, Week: week})
+	if err != nil {
+		return 0, fmt.Errorf("upstream list: %w", err)
+	}
+	if len(partials) == 0 {
+		return 0, nil
+	}
+	if err := s.registry.ProjectedPlayerWeek.SaveBatch(ctx, partials); err != nil {
+		return 0, fmt.Errorf("save batch: %w", err)
+	}
+	return len(partials), nil
 }

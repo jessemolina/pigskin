@@ -7,6 +7,7 @@ import (
 	"github.com/jessemolina/pigskin/internal/domain/playerlisting"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekstat"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
+	"github.com/jessemolina/pigskin/internal/domain/projectedplayerweek"
 	"github.com/jessemolina/pigskin/internal/domain/season"
 )
 
@@ -18,13 +19,14 @@ import (
 // created, wrapped in aggregate Services, and dropped on the Registry.
 // A single Registry instance lives for the process lifetime.
 type Registry struct {
-	Season         *season.Service
-	Player         *player.Service
-	League         *league.Service
-	PlayerListing  *playerlisting.Service
-	Draft          *draft.Service
-	PlayerWeekView *playerweekview.Service
-	PlayerWeekStat *playerweekstat.Service
+	Season              *season.Service
+	Player              *player.Service
+	League              *league.Service
+	PlayerListing       *playerlisting.Service
+	Draft               *draft.Service
+	PlayerWeekView      *playerweekview.Service
+	PlayerWeekStat      *playerweekstat.Service
+	ProjectedPlayerWeek *projectedplayerweek.Service
 }
 
 // NewRegistry constructs a Registry from the given aggregate Services.
@@ -38,14 +40,16 @@ func NewRegistry(
 	draftSvc *draft.Service,
 	playerWeekViewSvc *playerweekview.Service,
 	playerWeekStatSvc *playerweekstat.Service,
+	projectedPlayerWeekSvc *projectedplayerweek.Service,
 ) *Registry {
 	return &Registry{
-		Season:         seasonSvc,
-		Player:         playerSvc,
-		League:         leagueSvc,
-		PlayerListing:  playerListingSvc,
-		Draft:          draftSvc,
-		PlayerWeekView: playerWeekViewSvc,
-		PlayerWeekStat: playerWeekStatSvc,
+		Season:              seasonSvc,
+		Player:              playerSvc,
+		League:              leagueSvc,
+		PlayerListing:       playerListingSvc,
+		Draft:               draftSvc,
+		PlayerWeekView:      playerWeekViewSvc,
+		PlayerWeekStat:      playerWeekStatSvc,
+		ProjectedPlayerWeek: projectedPlayerWeekSvc,
 	}
 }
