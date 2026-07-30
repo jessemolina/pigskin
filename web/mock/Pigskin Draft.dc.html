@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="nocturne.css">
+<style>
+html,body{margin:0;padding:0;background:#161826;-webkit-font-smoothing:antialiased;overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;height:100%;overflow:hidden}
+button{-webkit-user-select:none;user-select:none}
+input{font-size:16px}
+[data-scroll]{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+:root{--app-shell:#101220;--app-head-a:#1c1e2e;--app-head-b:#181a29;--app-nav:#1a1c2b;--app-sheet:#1d1f2e;--app-cell:#222436;--app-cell-alt:#1f2131;--app-toast:#262a3d;--app-toast-fg:#f5f4ff;--app-bezel:#2a2d3d;--app-line:rgba(233,233,237,.06);--app-fill:rgba(233,233,237,.07);--app-fill-2:rgba(233,233,237,.09);--app-on-accent:#161826}
+[data-theme="light"]{--color-bg:#f3f3f8;--color-surface:#ffffff;--color-text:#1b1c24;--color-divider:rgba(20,20,30,.12);--color-neutral-300:#3f424d;--color-neutral-400:#595d6c;--color-neutral-500:#75798c;--color-neutral-600:#8b8fa2;--color-neutral-700:#cfd3e5;--color-neutral-800:#e2e5f0;--color-neutral-900:#eef0f7;--color-accent-100:#2b2741;--color-accent-200:#544a86;--color-accent-300:#635796;--color-accent-400:#8b7fd6;--color-accent-500:#9184d9;--color-accent-600:#b5abfc;--color-accent-700:#cdc7fb;--color-accent-800:#e0dcfd;--app-shell:#e6e6ee;--app-head-a:#ffffff;--app-head-b:#f7f7fb;--app-nav:#ffffff;--app-sheet:#ffffff;--app-cell:#ffffff;--app-cell-alt:#f2f3f9;--app-toast:#2b2741;--app-toast-fg:#f5f4ff;--app-bezel:#c9cad6;--app-line:rgba(20,20,30,.08);--app-fill:rgba(20,20,30,.05);--app-fill-2:rgba(20,20,30,.045);--app-on-accent:#ffffff}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit}
+a{color:var(--color-accent-300);text-decoration:none}
+a:hover{color:var(--color-accent-200)}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:#3f424d;border-radius:3px}
+@keyframes sheetUp{from{transform:translateY(18px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pulseRed{0%,100%{box-shadow:0 0 0 0 rgba(230,90,80,.35)}50%{box-shadow:0 0 0 7px rgba(230,90,80,0)}}
+@keyframes tick{from{opacity:.55}to{opacity:1}}
+</style>
+</helmet>
+<div data-theme="{{ theme }}" style="height:100dvh;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--app-shell);padding:{{ shellPad }}">
+<button onClick="{{ toggleDevice }}" style="display:{{ pillDisp }};position:fixed;top:5px;left:50%;transform:translateX(-50%);z-index:80;height:22px;padding:0 10px;border-radius:11px;border:1px solid var(--color-neutral-700);background:var(--app-sheet);color:var(--color-neutral-300);font-size:10.5px;letter-spacing:.02em;line-height:1" style-hover="border-color:var(--color-accent-600);color:var(--color-accent-200)">{{ deviceLabel }}</button>
+<button onClick="{{ toggleTheme }}" style="display:{{ pillDisp }};position:fixed;top:5px;left:calc(50% + 62px);z-index:80;height:22px;padding:0 10px;border-radius:11px;border:1px solid var(--color-neutral-700);background:var(--app-sheet);color:var(--color-neutral-300);font-size:10.5px;letter-spacing:.02em;line-height:1" style-hover="border-color:var(--color-accent-600);color:var(--color-accent-200)">{{ themeLabel }}</button>
+<div style="height:{{ appH }};width:{{ appW }};max-width:100%;border-radius:{{ appR }};border:{{ appBd }} solid var(--app-bezel);box-shadow:{{ appShadow }};position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);font-size:14px">
+
+  <div style="flex:none;background:linear-gradient(180deg,var(--app-head-a) 0%,var(--app-head-b) 100%);border-bottom:1px solid var(--color-divider);padding-top:{{ safeTop }}">
+    <div style="display:flex;align-items:center;gap:8px;padding:10px 12px 8px">
+      <button onClick="{{ openLeague }}" style="flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:7px;height:36px;padding:0 8px 0 10px;border-radius:8px;border:1px solid var(--color-accent-600);background:rgba(145,132,217,.13);color:var(--color-accent-200);font-size:13px;font-weight:500" style-hover="background:rgba(145,132,217,.24)">
+        <span style="flex:none;width:7px;height:7px;border-radius:50%;background:var(--color-accent)"></span>
+        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ leagueName }}</span>
+        <span style="flex:none;display:flex;align-items:center;gap:4px;padding:2px 6px;border-radius:5px;background:rgba(145,132,217,.18);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-accent-300)">Switch <span style="font-size:10px">⇅</span></span>
+      </button>
+      <div style="flex:1;min-width:4px"></div>
+      <div style="flex:none;font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:10px;letter-spacing:.18em;color:var(--color-neutral-600);text-transform:uppercase">{{ leaguePlatform }}</div>
+      <button onClick="{{ openAsk }}" title="Ask the draft agent" style="flex:none;display:flex;align-items:center;gap:5px;height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--color-neutral-800);background:transparent;color:var(--color-neutral-400);font-size:12px" style-hover="border-color:var(--color-accent-600);color:var(--color-accent-200)"><span style="color:var(--color-accent-400)">✻</span>Ask</button>
+      <button onClick="{{ openEmergency }}" title="Emergency recommendation" style="flex:none;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:1px solid {{ emgBorder }};background:{{ emgBg }};color:{{ emgFg }};animation:{{ emgAnim }}">
+        <span style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:9.5px;font-weight:600;letter-spacing:.06em">SOS</span>
+      </button>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;padding:0 12px 9px">
+      <div style="flex:none">
+        <div style="font-size:15px;font-weight:600;letter-spacing:-.01em">{{ pickLabel }}</div>
+        <div style="font-size:11.5px;color:var(--color-neutral-500);margin-top:1px">{{ onClockLabel }}</div>
+      </div>
+      <div style="flex:1"></div>
+      <div style="flex:none;display:flex;align-items:center;gap:7px">
+        <button onClick="{{ resetClock }}" title="Reset pick clock" style="flex:none;width:30px;height:30px;border-radius:8px;border:1px solid var(--color-neutral-800);background:transparent;color:var(--color-neutral-500);font-size:13px;line-height:1">↺</button>
+        <button onClick="{{ toggleClock }}" style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;border:0;background:transparent;padding:0">
+          <span style="display:flex;align-items:center;gap:6px">
+            <span style="font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:{{ clockStateColor }}">{{ clockState }}</span>
+            <span style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:24px;font-weight:500;line-height:1;color:{{ timerColor }};font-variant-numeric:tabular-nums">{{ timerLabel }}</span>
+          </span>
+          <span style="font-size:11px;color:{{ turnColor }};font-weight:500">{{ turnLabel }}</span>
+        </button>
+      </div>
+    </div>
+    <div style="height:2px;background:#22243200">
+      <div style="height:2px;width:{{ timerPct }};background:{{ timerColor }};transition:width .9s linear"></div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:6px;padding:8px 12px;overflow-x:auto;border-top:1px solid var(--color-divider)">
+      <span style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-neutral-600);flex:none">Need</span>
+      <sc-for list="{{ needChips }}" as="c" hint-placeholder-count="4">
+        <span style="flex:none;padding:3px 8px;border-radius:5px;font-size:11.5px;font-weight:500;background:{{ c.bg }};color:{{ c.fg }};border:1px solid {{ c.bd }}">{{ c.label }}</span>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="flex:1;display:flex;min-height:0;gap:1px;background:var(--color-divider)">
+
+    <div data-screen-label="Board feed" style="display:{{ dispA }};flex:{{ flexA }};min-width:0;flex-direction:column;background:var(--color-bg);overflow:hidden">
+      <div style="flex:none;padding:10px 12px;border-bottom:1px solid var(--color-divider);display:flex;gap:6px;overflow-x:auto">
+        <sc-for list="{{ feedFilters }}" as="f" hint-placeholder-count="4">
+          <button onClick="{{ f.on }}" style="flex:none;height:36px;padding:0 12px;border-radius:18px;font-size:12.5px;border:1px solid {{ f.bd }};background:{{ f.bg }};color:{{ f.fg }}">{{ f.label }}</button>
+        </sc-for>
+      </div>
+      <div data-scroll style="flex:1;overflow-y:auto;padding:4px 0 20px">
+        <div style="padding:12px 12px 14px;border-bottom:1px solid var(--color-divider)">
+          <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600)">Draft pulse</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">
+            <sc-for list="{{ pulseStats }}" as="m" hint-placeholder-count="3">
+              <div>
+                <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:17px;color:{{ m.color }}">{{ m.v }}</div>
+                <div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-600);margin-top:3px">{{ m.k }}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:12px">
+            <span style="width:6px;height:6px;border-radius:50%;background:{{ runColor }}"></span>
+            <span style="font-size:12.5px;color:{{ runColor }}">{{ runLine }}</span>
+          </div>
+          <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:12px;background:var(--app-fill)">
+            <sc-for list="{{ posSplit }}" as="b" hint-placeholder-count="4">
+              <div style="width:{{ b.w }};background:{{ b.c }}"></div>
+            </sc-for>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
+            <sc-for list="{{ posSplit }}" as="b" hint-placeholder-count="4">
+              <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--color-neutral-500)"><span style="width:7px;height:7px;border-radius:2px;background:{{ b.c }}"></span>{{ b.label }}</span>
+            </sc-for>
+          </div>
+        </div>
+
+        <div style="padding:12px 12px 14px;border-bottom:1px solid var(--color-divider)">
+          <div style="display:flex;align-items:baseline;gap:8px">
+            <span style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600)">Projected starters</span>
+            <span style="flex:1"></span>
+            <button onClick="{{ toggleBoardAll }}" style="border:0;background:transparent;padding:0;font-size:11px;color:var(--color-accent-300)">{{ boardAllLabel }}</button>
+          </div>
+          <sc-for list="{{ leaderboard }}" as="t" hint-placeholder-count="4">
+            <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--app-line)">
+              <div style="flex:none;width:20px;font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:12px;color:var(--color-neutral-600)">{{ t.rank }}</div>
+              <div style="flex:1;min-width:0;font-size:13px;color:{{ t.nameColor }}">{{ t.name }}</div>
+              <div style="flex:none;width:52px;text-align:right;font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:12px;color:{{ t.valueColor }}">{{ t.value }}</div>
+              <div style="flex:none;width:62px;text-align:right;font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:13px;color:var(--color-neutral-300)">{{ t.proj }}</div>
+            </div>
+          </sc-for>
+          <div style="display:flex;gap:10px;margin-top:7px">
+            <span style="flex:1"></span>
+            <span style="flex:none;width:52px;text-align:right;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-700)">value</span>
+            <span style="flex:none;width:62px;text-align:right;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-700)">proj</span>
+          </div>
+        </div>
+
+        <div style="padding:12px 12px 4px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600)">Pick feed</div>
+        <sc-for list="{{ feed }}" as="p" hint-placeholder-count="8">
+          <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--app-line);background:{{ p.rowBg }}">
+            <div style="width:30px;flex:none;font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:12px;color:var(--color-neutral-600);text-align:right">{{ p.pickNo }}</div>
+            <div style="flex:none;width:30px;text-align:center;font-size:9.5px;font-weight:600;letter-spacing:.04em;padding:3px 0;border-radius:4px;background:{{ p.posBg }};color:{{ p.posFg }}">{{ p.pos }}</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ p.name }}</div>
+              <div style="font-size:11px;color:{{ p.teamColor }};margin-top:1px">{{ p.teamLabel }}</div>
+            </div>
+            <button onClick="{{ p.action }}" style="flex:none;height:36px;padding:0 12px;border-radius:6px;border:1px solid {{ p.actionBd }};background:transparent;color:{{ p.actionColor }};font-size:11px">{{ p.actionLabel }}</button>
+          </div>
+        </sc-for>
+        <sc-if value="{{ noFeed }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:40px 20px;text-align:center;color:var(--color-neutral-600);font-size:13px;line-height:1.6">No picks recorded yet.<br>Tap Draft on a player as each name comes off the board.</div>
+        </sc-if>
+      </div>
+    </div>
+
+    <div data-screen-label="Draft — players" style="display:{{ dispB }};flex:{{ flexB }};min-width:0;flex-direction:column;background:var(--color-bg);overflow:hidden">
+      <div style="flex:none;padding:10px 12px 8px;border-bottom:1px solid var(--color-divider)">
+        <div style="display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:8px;background:var(--color-surface);border:1px solid var(--color-neutral-800)">
+          <span style="font-size:12px;color:var(--color-neutral-600)">⌕</span>
+          <input value="{{ search }}" onChange="{{ onSearch }}" placeholder="Search players" style="flex:1;min-width:0;background:transparent;border:0;outline:none;color:var(--color-text);font-size:16px">
+        </div>
+        <div style="display:flex;gap:6px;margin-top:8px;overflow-x:auto">
+          <sc-for list="{{ posFilters }}" as="f" hint-placeholder-count="6">
+            <button onClick="{{ f.on }}" style="flex:none;height:36px;padding:0 13px;border-radius:18px;font-size:12.5px;font-weight:500;border:1px solid {{ f.bd }};background:{{ f.bg }};color:{{ f.fg }}">{{ f.label }}</button>
+          </sc-for>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:8px">
+          <span style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-neutral-600);flex:none">Sort</span>
+          <sc-for list="{{ sorts }}" as="s" hint-placeholder-count="4">
+            <button onClick="{{ s.on }}" style="flex:none;height:26px;padding:0 9px;border-radius:13px;font-size:11.5px;border:1px solid {{ s.bd }};background:{{ s.bg }};color:{{ s.fg }}">{{ s.label }}</button>
+          </sc-for>
+          <div style="flex:1"></div>
+          <button onClick="{{ toggleCompare }}" style="flex:none;display:flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:13px;font-size:11.5px;border:1px solid {{ cmpBd }};background:{{ cmpBg }};color:{{ cmpFg }}">{{ cmpLabel }}</button>
+        </div>
+      </div>
+
+      <div data-scroll style="flex:1;overflow-y:auto;padding-bottom:{{ listPad }}">
+        <sc-for list="{{ rows }}" as="r" hint-placeholder-count="7">
+          <div>
+            <div onClick="{{ r.open }}" style="display:flex;gap:10px;padding:11px 12px 10px;border-bottom:1px solid var(--app-line);background:{{ r.bg }};cursor:pointer" style-hover="background:rgba(145,132,217,.06)">
+              <sc-if value="{{ r.selectable }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ r.select }}" style="flex:none;width:22px;height:22px;margin-top:2px;border-radius:6px;border:1px solid {{ r.selBd }};background:{{ r.selBg }};color:var(--app-on-accent);display:flex;align-items:center;justify-content:center;font-size:12px">{{ r.selIcon }}</button>
+              </sc-if>
+              <div style="flex:none;width:34px;text-align:center;padding:4px 0;height:22px;border-radius:5px;font-size:10px;font-weight:600;letter-spacing:.04em;background:{{ r.posBg }};color:{{ r.posFg }}">{{ r.pos }}</div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:baseline;gap:6px">
+                  <span style="font-size:15px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</span>
+                  <sc-if value="{{ r.queued }}" hint-placeholder-val="{{ false }}"><span style="font-size:9px;font-weight:600;letter-spacing:.06em;padding:1px 5px;border-radius:3px;background:rgba(145,132,217,.18);color:var(--color-accent-300)">QUEUED</span></sc-if>
+                </div>
+                <div style="font-size:11.5px;color:var(--color-neutral-500);margin-top:2px">{{ r.meta }}</div>
+                <div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">
+                  <span style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:11px;color:var(--color-neutral-400)">{{ r.stats }}</span>
+                  <sc-if value="{{ r.hasVal }}" hint-placeholder-val="{{ false }}">
+                    <span style="padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:500;background:{{ r.valBg }};color:{{ r.valFg }}">{{ r.valLabel }}</span>
+                  </sc-if>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;margin-top:7px">
+                  <span style="width:6px;height:6px;border-radius:50%;flex:none;background:{{ r.fitColor }}"></span>
+                  <span style="font-size:12.5px;color:{{ r.fitColor }};font-weight:500">{{ r.fitText }}</span>
+                </div>
+              </div>
+              <div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+                <div style="text-align:right">
+                  <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:15px;font-weight:500;color:var(--color-text)">{{ r.proj }}</div>
+                  <div style="font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600);margin-top:1px">proj</div>
+                </div>
+                <button onClick="{{ r.draft }}" style="height:44px;min-width:78px;padding:0 12px;border-radius:8px;font-size:12.5px;font-weight:500;border:1px solid {{ r.btnBd }};background:{{ r.btnBg }};color:{{ r.btnFg }}" style-hover="background:rgba(145,132,217,.22)">{{ r.btnLabel }}</button>
+              </div>
+            </div>
+            <sc-if value="{{ r.cliff }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;align-items:center;gap:8px;padding:5px 12px;background:rgba(145,132,217,.055)">
+                <span style="height:1px;flex:none;width:16px;background:var(--color-accent-600)"></span>
+                <span style="font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-accent-300);font-weight:500">{{ r.cliffLabel }}</span>
+                <span style="height:1px;flex:1;background:linear-gradient(90deg,var(--color-accent-700),transparent)"></span>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+        <sc-if value="{{ noRows }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:40px 20px;text-align:center;color:var(--color-neutral-600);font-size:13px">No players match.</div>
+        </sc-if>
+      </div>
+
+      <sc-if value="{{ showCompareBar }}" hint-placeholder-val="{{ false }}">
+        <div style="position:absolute;left:0;right:0;bottom:70px;display:flex;justify-content:center;pointer-events:none;z-index:30">
+          <button onClick="{{ openCompare }}" style="pointer-events:auto;height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--color-accent-500);background:#232532;color:var(--color-accent-200);font-size:13.5px;font-weight:500;box-shadow:var(--shadow-md)">{{ compareBarLabel }}</button>
+        </div>
+      </sc-if>
+    </div>
+
+    <div data-screen-label="Team &amp; strategy" style="display:{{ dispC }};flex:{{ flexC }};min-width:0;flex-direction:column;background:var(--color-bg);overflow:hidden">
+      <div style="flex:none;display:{{ subTabsDisp }};gap:6px;padding:10px 12px;border-bottom:1px solid var(--color-divider)">
+        <sc-for list="{{ subTabs }}" as="t" hint-placeholder-count="2">
+          <button onClick="{{ t.on }}" style="flex:1;height:30px;border-radius:8px;font-size:12px;font-weight:500;border:1px solid {{ t.bd }};background:{{ t.bg }};color:{{ t.fg }}">{{ t.label }}</button>
+        </sc-for>
+      </div>
+      <div data-scroll style="flex:1;overflow-y:auto;padding:12px 12px 90px">
+
+        <sc-if value="{{ showTeam }}" hint-placeholder-val="{{ true }}">
+          <div>
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin-bottom:10px">Your draft</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--color-divider);border:1px solid var(--color-divider);border-radius:8px;overflow:hidden;margin-bottom:8px">
+              <sc-for list="{{ myStats }}" as="m" hint-placeholder-count="4">
+                <div style="background:var(--app-cell);padding:10px 11px">
+                  <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:17px;color:{{ m.color }}">{{ m.v }}</div>
+                  <div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-600);margin-top:4px">{{ m.k }}</div>
+                  <div style="font-size:11px;color:var(--color-neutral-500);margin-top:4px;line-height:1.4">{{ m.note }}</div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="font-size:12.5px;color:{{ myVerdictColor }};line-height:1.5;margin-bottom:18px">{{ myVerdict }}</div>
+
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin-bottom:8px">Starters · {{ leagueName }}</div>
+            <sc-for list="{{ slots }}" as="s" hint-placeholder-count="9">
+              <div style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;background:{{ s.bg }};border:1px solid {{ s.bd }};margin-bottom:6px">
+                <div style="flex:none;width:38px;font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:11px;color:var(--color-neutral-500)">{{ s.slot }}</div>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:13.5px;font-weight:500;color:{{ s.nameColor }}">{{ s.name }}</div>
+                  <div style="font-size:11px;color:var(--color-neutral-600);margin-top:2px">{{ s.meta }}</div>
+                </div>
+                <div style="flex:none;font-size:10.5px;padding:2px 7px;border-radius:4px;background:{{ s.tagBg }};color:{{ s.tagFg }}">{{ s.tag }}</div>
+              </div>
+            </sc-for>
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin:18px 0 8px">Bye exposure</div>
+            <sc-for list="{{ byeRows }}" as="b" hint-placeholder-count="4">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:7px">
+                <div style="flex:none;width:52px;font-size:11.5px;color:var(--color-neutral-500)">{{ b.week }}</div>
+                <div style="flex:1;height:8px;border-radius:4px;background:var(--app-fill);overflow:hidden">
+                  <div style="height:8px;width:{{ b.barW }};background:{{ b.color }};border-radius:4px"></div>
+                </div>
+                <div style="flex:none;width:70px;text-align:right;font-size:11px;color:{{ b.color }}">{{ b.label }}</div>
+              </div>
+            </sc-for>
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin:18px 0 8px">Bench</div>
+            <div style="font-size:12.5px;color:var(--color-neutral-500);line-height:1.6">{{ benchLabel }}</div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ showStrategy }}" hint-placeholder-val="{{ false }}">
+          <div>
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin-bottom:8px">Round plan · re-derived from picks</div>
+            <sc-for list="{{ plan }}" as="p" hint-placeholder-count="8">
+              <div style="display:flex;gap:10px;padding:8px 10px;border-radius:8px;background:{{ p.bg }};border-left:2px solid {{ p.bar }};margin-bottom:5px">
+                <div style="flex:none;width:44px;font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:11.5px;color:{{ p.roundColor }}">{{ p.round }}</div>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:13px;font-weight:500;color:{{ p.targetColor }}">{{ p.target }}</div>
+                  <sc-if value="{{ p.hasNote }}" hint-placeholder-val="{{ false }}">
+                    <div style="font-size:11.5px;color:var(--color-neutral-600);margin-top:2px">{{ p.note }}</div>
+                  </sc-if>
+                </div>
+              </div>
+            </sc-for>
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin:18px 0 8px">Rules · guide, never block</div>
+            <sc-for list="{{ rules }}" as="u" hint-placeholder-count="5">
+              <div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;background:var(--color-surface);border:1px solid var(--color-neutral-800);margin-bottom:6px">
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:13px;font-weight:500">{{ u.label }}</div>
+                  <div style="font-size:11.5px;color:{{ u.statusColor }};margin-top:2px">{{ u.status }}</div>
+                </div>
+                <button onClick="{{ u.on }}" style="flex:none;width:42px;height:24px;border-radius:12px;border:1px solid {{ u.swBd }};background:{{ u.swBg }};padding:0;position:relative">
+                  <span style="position:absolute;top:2px;left:{{ u.knobX }};width:18px;height:18px;border-radius:50%;background:{{ u.knob }};transition:left .16s ease"></span>
+                </button>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+
+
+
+      </div>
+    </div>
+  </div>
+
+  <sc-if value="{{ isMobile }}" hint-placeholder-val="{{ true }}">
+    <div style="flex:none;display:flex;border-top:1px solid var(--color-divider);background:var(--app-nav);padding-bottom:env(safe-area-inset-bottom);flex:none">
+      <sc-for list="{{ navItems }}" as="n" hint-placeholder-count="5">
+        <button onClick="{{ n.on }}" style="flex:1;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:{{ n.color }}">
+          <span style="width:18px;height:2px;border-radius:1px;background:{{ n.bar }}"></span>
+          <span style="font-size:10px;letter-spacing:.02em">{{ n.label }}</span>
+        </button>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ inSetup }}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;inset:0;z-index:50;background:var(--color-bg);display:flex;flex-direction:column">
+      <div style="flex:none;padding:16px 16px 12px;padding-top:{{ safeSetupTop }};border-bottom:1px solid var(--color-divider);background:linear-gradient(180deg,var(--app-head-a) 0%,var(--app-head-b) 100%)">
+        <div style="display:flex;align-items:baseline;gap:8px">
+          <span style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--color-accent-300)">pigskin</span>
+          <span style="font-size:11px;color:var(--color-neutral-600)">draft companion · v0.1.0</span>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:14px">
+          <sc-for list="{{ setupSteps }}" as="p" hint-placeholder-count="4">
+            <button onClick="{{ p.on }}" style="flex:1;text-align:left;border:0;background:transparent;padding:0">
+              <div style="height:3px;border-radius:2px;background:{{ p.bar }}"></div>
+              <div style="font-size:10.5px;margin-top:6px;color:{{ p.color }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ p.label }}</div>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+
+      <div data-scroll style="flex:1;overflow-y:auto;padding:18px 16px 16px">
+        <div style="font-size:20px;font-weight:600;letter-spacing:-.015em">{{ stepTitle }}</div>
+        <div style="font-size:13px;color:var(--color-neutral-500);margin-top:6px;line-height:1.5;text-wrap:pretty">{{ stepBlurb }}</div>
+
+        <sc-if value="{{ sConnect }}" hint-placeholder-val="{{ true }}">
+          <div style="margin-top:18px">
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin-bottom:7px">Service base URL</div>
+            <div style="display:flex;align-items:center;height:44px;padding:0 12px;border-radius:8px;background:var(--color-surface);border:1px solid var(--color-neutral-800)">
+              <input value="{{ api }}" onChange="{{ onApi }}" autocapitalize="off" autocorrect="off" spellcheck="false" style="flex:1;min-width:0;background:transparent;border:0;outline:none;color:var(--color-text);font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:16px">
+            </div>
+            <button onClick="{{ checkHealth }}" style="width:100%;height:44px;margin-top:10px;border-radius:8px;border:1px solid var(--color-accent-500);background:rgba(145,132,217,.12);color:var(--color-accent-200);font-size:13.5px;font-weight:500">{{ healthBtn }}</button>
+            <sc-if value="{{ healthShown }}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top:12px;padding:12px;border-radius:8px;background:var(--app-cell);border:1px solid {{ healthBd }}">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span style="width:7px;height:7px;border-radius:50%;background:{{ healthColor }}"></span>
+                  <span style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:12px;color:var(--color-neutral-500)">GET /v1/healthz</span>
+                </div>
+                <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:12.5px;color:{{ healthColor }};margin-top:8px;line-height:1.6">{{ healthBody }}</div>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ sLeague }}" hint-placeholder-val="{{ false }}">
+          <div style="margin-top:18px">
+            <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:11.5px;color:var(--color-neutral-600);margin-bottom:9px">GET /v1/leagues · {{ leaguesMeta }}</div>
+            <sc-for list="{{ setupLeagues }}" as="l" hint-placeholder-count="2">
+              <button onClick="{{ l.on }}" style="display:block;width:100%;text-align:left;padding:13px;border-radius:10px;border:1px solid {{ l.bd }};background:{{ l.bg }};margin-bottom:9px">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span style="width:8px;height:8px;border-radius:50%;background:{{ l.dot }}"></span>
+                  <span style="font-size:15px;font-weight:600">{{ l.name }}</span>
+                  <span style="flex:1"></span>
+                  <span style="font-size:11px;color:{{ l.pickedColor }}">{{ l.pickedLabel }}</span>
+                </div>
+                <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:11px;color:var(--color-neutral-600);margin-top:8px;line-height:1.6">{{ l.wire }}</div>
+                <div style="font-size:12px;color:var(--color-neutral-500);margin-top:6px;line-height:1.5">{{ l.scoring }}</div>
+              </button>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ sBoard }}" hint-placeholder-val="{{ false }}">
+          <div style="margin-top:18px">
+            <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:11.5px;color:var(--color-neutral-600);line-height:1.6">{{ boardCall }}</div>
+            <div style="height:6px;border-radius:3px;background:var(--app-fill);margin-top:14px;overflow:hidden">
+              <div style="height:6px;width:{{ syncPct }};background:var(--color-accent);border-radius:3px;transition:width .12s linear"></div>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:8px;margin-top:9px">
+              <span style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:15px;color:var(--color-text)">{{ syncRows }}</span>
+              <span style="font-size:12px;color:var(--color-neutral-500)">{{ syncLabel }}</span>
+            </div>
+            <sc-if value="{{ syncDone }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:14px">
+                <sc-for list="{{ metaChips }}" as="m" hint-placeholder-count="4">
+                  <span style="padding:3px 8px;border-radius:5px;font-size:11px;background:var(--app-fill);color:var(--color-neutral-400);font-family:ui-monospace,'SFMono-Regular',Menlo,monospace">{{ m.t }}</span>
+                </sc-for>
+              </div>
+            </sc-if>
+            <button onClick="{{ startSync }}" style="width:100%;height:44px;margin-top:16px;border-radius:8px;border:1px solid {{ syncBtnBd }};background:{{ syncBtnBg }};color:{{ syncBtnFg }};font-size:13.5px;font-weight:500">{{ syncBtn }}</button>
+            <div style="margin-top:14px;padding:11px 12px;border-radius:8px;background:rgba(230,170,90,.10);border:1px solid rgba(230,170,90,.28);font-size:12.5px;line-height:1.5;color:{{ warnColor }}">{{ computeNote }}</div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ sConfig }}" hint-placeholder-val="{{ false }}">
+          <div style="margin-top:18px">
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin-bottom:8px">Your draft position · snake · {{ numTeams }} teams</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              <sc-for list="{{ slotChips }}" as="c" hint-placeholder-count="12">
+                <button onClick="{{ c.on }}" style="width:44px;height:40px;border-radius:8px;font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:13px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }}">{{ c.n }}</button>
+              </sc-for>
+            </div>
+            <div style="font-size:12px;color:var(--color-neutral-500);margin-top:10px;line-height:1.5">{{ slotNote }}</div>
+            <div style="margin-top:10px;padding:11px 12px;border-radius:8px;background:rgba(145,132,217,.07);border:1px solid var(--color-accent-800)">
+              <div style="font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-accent-300)">Rule of thumb · slot {{ slotN }}</div>
+              <div style="font-size:13px;line-height:1.5;color:var(--color-text);margin-top:7px;text-wrap:pretty">{{ slotRule }}</div>
+              <div style="font-size:12px;line-height:1.5;color:var(--color-neutral-500);margin-top:7px;text-wrap:pretty">{{ slotRuleLeague }}</div>
+            </div>
+
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin:20px 0 8px">Pick clock</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              <sc-for list="{{ clockChips }}" as="c" hint-placeholder-count="5">
+                <button onClick="{{ c.on }}" style="height:40px;padding:0 13px;border-radius:8px;font-size:12.5px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }}">{{ c.t }}</button>
+              </sc-for>
+            </div>
+            <div style="font-size:12px;color:var(--color-neutral-500);margin-top:10px;line-height:1.5">The companion does not talk to the draft room, so the clock is yours to run — start, hold and reset it from the header.</div>
+
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin:20px 0 8px">Roster · from settings.roster</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              <sc-for list="{{ rosterChips }}" as="c" hint-placeholder-count="10">
+                <span style="padding:5px 9px;border-radius:6px;font-size:11.5px;font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;background:var(--app-fill);color:var(--color-neutral-400)">{{ c.t }}</span>
+              </sc-for>
+            </div>
+
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin:20px 0 8px">Strategy rules</div>
+            <sc-for list="{{ rules }}" as="u" hint-placeholder-count="5">
+              <div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;background:var(--color-surface);border:1px solid var(--color-neutral-800);margin-bottom:6px">
+                <div style="flex:1;min-width:0;font-size:13px;font-weight:500">{{ u.label }}</div>
+                <button onClick="{{ u.on }}" style="flex:none;width:42px;height:24px;border-radius:12px;border:1px solid {{ u.swBd }};background:{{ u.swBg }};padding:0;position:relative">
+                  <span style="position:absolute;top:2px;left:{{ u.knobX }};width:18px;height:18px;border-radius:50%;background:{{ u.knob }};transition:left .16s ease"></span>
+                </button>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+
+      <div style="flex:none;display:flex;gap:8px;padding:12px 16px;padding-bottom:{{ safeBottomPad }};border-top:1px solid var(--color-divider);background:var(--app-nav)">
+        <button onClick="{{ stepBack }}" style="flex:none;width:96px;height:46px;border-radius:8px;border:1px solid var(--color-neutral-800);background:transparent;color:{{ backColor }};font-size:13.5px">Back</button>
+        <button onClick="{{ stepNext }}" style="flex:1;height:46px;border-radius:8px;border:1px solid {{ nextBd }};background:{{ nextBg }};color:{{ nextFg }};font-size:14px;font-weight:500">{{ nextLabel }}</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ closeSheet }}" style="position:absolute;inset:0;background:rgba(10,11,18,.62);z-index:40;animation:fadeIn .16s ease;display:flex;align-items:flex-end;justify-content:center">
+      <div onClick="{{ stop }}" data-scroll style="width:100%;max-width:560px;max-height:86dvh;overflow-y:auto;padding-bottom:{{ safeBottom }};background:var(--app-sheet);border:1px solid var(--color-neutral-800);border-radius:16px 16px 0 0;box-shadow:var(--shadow-lg);animation:sheetUp .2s cubic-bezier(.2,.7,.3,1)">
+        <div style="position:sticky;top:0;background:var(--app-sheet);display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--color-divider);z-index:2">
+          <div style="flex:1;min-width:0">
+            <div style="font-size:17px;font-weight:600;letter-spacing:-.01em">{{ sheetTitle }}</div>
+            <div style="font-size:11.5px;color:var(--color-neutral-500);margin-top:2px">{{ sheetSub }}</div>
+          </div>
+          <button onClick="{{ closeSheet }}" style="flex:none;width:40px;height:40px;border-radius:8px;border:1px solid var(--color-neutral-800);background:transparent;color:var(--color-neutral-400);font-size:16px;line-height:1">×</button>
+        </div>
+
+        <sc-if value="{{ isPlayerSheet }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:14px 16px 18px">
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--color-divider);border:1px solid var(--color-divider);border-radius:8px;overflow:hidden">
+              <sc-for list="{{ psStats }}" as="s" hint-placeholder-count="6">
+                <div style="background:var(--app-cell);padding:9px 10px">
+                  <div style="font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-neutral-600)">{{ s.k }}</div>
+                  <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:15px;margin-top:3px;color:{{ s.color }}">{{ s.v }}</div>
+                </div>
+              </sc-for>
+            </div>
+
+            <div style="margin-top:16px;padding:12px;border-radius:8px;background:rgba(145,132,217,.07);border:1px solid var(--color-accent-800)">
+              <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-accent-300)">Recommended because</div>
+              <sc-for list="{{ psReasons }}" as="r" hint-placeholder-count="3">
+                <div style="display:flex;gap:8px;margin-top:8px">
+                  <span style="flex:none;width:4px;height:4px;border-radius:50%;background:{{ r.color }};margin-top:7px"></span>
+                  <span style="font-size:13px;line-height:1.45;color:{{ r.color }}">{{ r.text }}</span>
+                </div>
+              </sc-for>
+            </div>
+
+            <div style="margin-top:16px;display:flex;flex-direction:column;gap:7px">
+              <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600)">Team context</div>
+              <sc-for list="{{ psGrades }}" as="g" hint-placeholder-count="3">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="flex:none;width:120px;font-size:12.5px;color:var(--color-neutral-500)">{{ g.k }}</div>
+                  <div style="flex:1;display:flex;gap:3px">
+                    <sc-for list="{{ g.seg }}" as="x" hint-placeholder-count="5">
+                      <span style="flex:1;height:5px;border-radius:2px;background:{{ x.c }}"></span>
+                    </sc-for>
+                  </div>
+                  <div style="flex:none;width:96px;text-align:right;font-size:12px;color:{{ g.color }}">{{ g.v }}</div>
+                </div>
+              </sc-for>
+            </div>
+
+            <div style="margin-top:16px;padding:11px 12px;border-radius:8px;background:var(--color-surface);border:1px solid var(--color-neutral-800)">
+              <div style="font-size:12.5px;color:var(--color-neutral-400);line-height:1.5">{{ psCross }}</div>
+              <div style="font-size:12.5px;color:var(--color-neutral-500);line-height:1.5;margin-top:6px">{{ psAvail }}</div>
+            </div>
+
+            <div style="display:flex;gap:8px;margin-top:16px">
+              <button onClick="{{ psDraft }}" style="flex:1;height:46px;border-radius:8px;border:1px solid var(--color-accent-500);background:rgba(145,132,217,.12);color:var(--color-accent-200);font-size:14px;font-weight:500" style-hover="background:rgba(145,132,217,.24)">{{ psDraftLabel }}</button>
+              <button onClick="{{ psQueue }}" style="flex:none;width:110px;height:46px;border-radius:8px;border:1px solid var(--color-neutral-700);background:transparent;color:var(--color-neutral-300);font-size:13.5px">{{ psQueueLabel }}</button>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isLeagueSheet }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:14px 16px 20px;display:flex;flex-direction:column;gap:10px">
+            <sc-for list="{{ leagueCards }}" as="l" hint-placeholder-count="2">
+              <button onClick="{{ l.on }}" style="text-align:left;padding:13px;border-radius:10px;border:1px solid {{ l.bd }};background:{{ l.bg }};display:block;width:100%">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span style="width:8px;height:8px;border-radius:50%;background:{{ l.dot }}"></span>
+                  <span style="font-size:15px;font-weight:600">{{ l.name }}</span>
+                  <span style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600)">{{ l.platform }}</span>
+                  <span style="flex:1"></span>
+                  <span style="font-size:11px;color:{{ l.activeColor }}">{{ l.activeLabel }}</span>
+                </div>
+                <div style="font-size:12.5px;color:var(--color-neutral-500);margin-top:7px;line-height:1.5">{{ l.scoring }}</div>
+                <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:11px;color:var(--color-neutral-600);margin-top:7px">{{ l.roster }}</div>
+              </button>
+            </sc-for>
+            <div style="padding:11px 12px;border-radius:8px;background:rgba(145,132,217,.07);border:1px solid var(--color-accent-800);font-size:12.5px;line-height:1.5;color:var(--color-accent-200)">{{ leagueNote }}</div>
+            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600);margin-top:6px">Draft session</div>
+            <div style="font-size:12.5px;color:var(--color-neutral-500);line-height:1.5">{{ sessionLine }}</div>
+            <button onClick="{{ resetLive }}" style="width:100%;height:44px;border-radius:8px;border:1px solid {{ resetBd }};background:{{ resetBg }};color:{{ resetFg }};font-size:13.5px;font-weight:500">{{ resetLabel }}</button>
+            <button onClick="{{ backToSetup }}" style="width:100%;height:42px;border-radius:8px;border:1px solid var(--color-neutral-800);background:transparent;color:var(--color-neutral-400);font-size:13px">Re-sync board · keep picks</button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isCompareSheet }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:14px 16px 20px">
+            <div style="display:grid;grid-template-columns:{{ cmpCols }};gap:1px;background:var(--color-divider);border:1px solid var(--color-divider);border-radius:8px;overflow:hidden">
+              <sc-for list="{{ cmpCells }}" as="c" hint-placeholder-count="12">
+                <div style="background:{{ c.bg }};padding:8px 9px;font-size:{{ c.size }};color:{{ c.color }};font-family:{{ c.font }};font-weight:{{ c.weight }}">{{ c.v }}</div>
+              </sc-for>
+            </div>
+            <div style="margin-top:14px;padding:12px;border-radius:8px;background:rgba(145,132,217,.07);border:1px solid var(--color-accent-800)">
+              <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-accent-300)">Verdict · need &gt; tier &gt; VOR &gt; value &gt; bye</div>
+              <div style="font-size:14px;font-weight:500;margin-top:7px">{{ cmpWinner }}</div>
+              <div style="font-size:12.5px;color:var(--color-neutral-400);margin-top:5px;line-height:1.5">{{ cmpWhy }}</div>
+            </div>
+            <button onClick="{{ cmpDraft }}" style="width:100%;height:46px;margin-top:14px;border-radius:8px;border:1px solid var(--color-accent-500);background:rgba(145,132,217,.12);color:var(--color-accent-200);font-size:14px;font-weight:500">{{ cmpDraftLabel }}</button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isAskSheet }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:14px 16px 20px">
+            <div style="padding:10px 12px;border-radius:8px;background:rgba(145,132,217,.07);border:1px solid var(--color-accent-800);font-size:12px;line-height:1.5;color:var(--color-accent-200)">{{ askNote }}</div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:14px">
+              <sc-for list="{{ askChips }}" as="c" hint-placeholder-count="4">
+                <button onClick="{{ c.on }}" style="padding:8px 12px;border-radius:16px;font-size:12.5px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }};text-align:left">{{ c.t }}</button>
+              </sc-for>
+            </div>
+
+            <sc-if value="{{ askAnswered }}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top:16px;padding:13px;border-radius:10px;background:var(--app-cell);border:1px solid var(--color-neutral-800)">
+                <div style="display:flex;align-items:baseline;gap:7px">
+                  <span style="color:var(--color-accent-400);font-size:13px">✻</span>
+                  <span style="font-size:14px;font-weight:500;letter-spacing:-.01em">{{ askTitle }}</span>
+                </div>
+                <sc-for list="{{ askLines }}" as="l" hint-placeholder-count="4">
+                  <div style="display:flex;gap:9px;margin-top:9px">
+                    <span style="flex:none;width:4px;height:4px;border-radius:50%;background:{{ l.color }};margin-top:7px"></span>
+                    <span style="font-size:13px;line-height:1.5;color:{{ l.color }};text-wrap:pretty">{{ l.t }}</span>
+                  </div>
+                </sc-for>
+                <div style="font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:10.5px;color:var(--color-neutral-600);margin-top:12px;padding-top:10px;border-top:1px solid var(--app-line)">{{ askTools }}</div>
+              </div>
+            </sc-if>
+
+            <div style="display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;margin-top:14px;border-radius:8px;background:var(--color-surface);border:1px solid var(--color-neutral-800)">
+              <span style="color:var(--color-neutral-600);font-size:13px">✻</span>
+              <input value="{{ askInput }}" onChange="{{ onAskInput }}" onKeyDown="{{ onAskKey }}" placeholder="Ask about the board, your roster, a round…" style="flex:1;min-width:0;background:transparent;border:0;outline:none;color:var(--color-text);font-size:16px">
+              <button onClick="{{ askSubmit }}" style="flex:none;height:28px;padding:0 11px;border-radius:6px;border:1px solid var(--color-accent-600);background:rgba(145,132,217,.14);color:var(--color-accent-200);font-size:12px">Ask</button>
+            </div>
+            <sc-if value="{{ askMissed }}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top:10px;font-size:12px;line-height:1.5;color:{{ warnColor }}">{{ askMissedNote }}</div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isFixSheet }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:14px 16px 20px">
+            <div style="display:flex;align-items:center;gap:8px;height:38px;padding:0 11px;border-radius:8px;background:var(--color-surface);border:1px solid var(--color-neutral-800)">
+              <input value="{{ fixSearch }}" onChange="{{ onFixSearch }}" placeholder="Who was actually taken?" style="flex:1;min-width:0;background:transparent;border:0;outline:none;color:var(--color-text);font-size:16px">
+            </div>
+            <div style="margin-top:12px;max-height:46vh;overflow-y:auto">
+              <sc-for list="{{ fixRows }}" as="f" hint-placeholder-count="8">
+                <button onClick="{{ f.on }}" style="display:flex;width:100%;align-items:center;gap:10px;padding:12px 8px;border:0;border-bottom:1px solid var(--app-line);background:{{ f.bg }};text-align:left">
+                  <span style="flex:none;width:32px;text-align:center;padding:3px 0;border-radius:5px;font-size:10px;font-weight:600;background:{{ f.posBg }};color:{{ f.posFg }}">{{ f.pos }}</span>
+                  <span style="flex:1;min-width:0;font-size:13.5px">{{ f.name }}</span>
+                  <span style="flex:none;font-size:11px;color:var(--color-neutral-600)">{{ f.note }}</span>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isEmergencySheet }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:14px 16px 20px">
+            <div style="font-size:12.5px;color:var(--color-neutral-400);line-height:1.5;margin-bottom:12px">{{ emgIntro }}</div>
+            <sc-for list="{{ emgList }}" as="e" hint-placeholder-count="3">
+              <div style="display:flex;align-items:center;gap:11px;padding:12px;border-radius:10px;background:var(--color-surface);border:1px solid {{ e.bd }};margin-bottom:8px">
+                <div style="flex:none;width:26px;font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-size:16px;color:{{ e.rankColor }}">{{ e.rank }}</div>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:15px;font-weight:500">{{ e.name }}</div>
+                  <div style="font-size:11.5px;color:var(--color-neutral-500);margin-top:2px">{{ e.meta }}</div>
+                  <div style="font-size:12px;color:{{ e.fitColor }};margin-top:5px">{{ e.fit }}</div>
+                </div>
+                <button onClick="{{ e.draft }}" style="flex:none;height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--color-accent-500);background:rgba(145,132,217,.14);color:var(--color-accent-200);font-size:13.5px;font-weight:500">Draft</button>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:78px;z-index:60;max-width:92vw;padding:10px 14px;border-radius:9px;background:var(--app-toast);border:1px solid var(--color-accent-700);box-shadow:var(--shadow-md);font-size:12.5px;color:var(--app-toast-fg);animation:sheetUp .18s ease">{{ toast }}</div>
+  </sc-if>
+</div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:480,&quot;height&quot;:940},&quot;device&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;phone&quot;,&quot;fit&quot;],&quot;default&quot;:&quot;phone&quot;,&quot;tsType&quot;:&quot;\&quot;phone\&quot; | \&quot;fit\&quot;&quot;,&quot;section&quot;:&quot;Preview&quot;},&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;dark&quot;,&quot;light&quot;],&quot;default&quot;:&quot;light&quot;,&quot;tsType&quot;:&quot;\&quot;dark\&quot; | \&quot;light\&quot;&quot;,&quot;section&quot;:&quot;Preview&quot;}}">
+class Component extends DCLogic {
+  static TEAM_BYE = {ATL:5,DET:8,PHI:9,BAL:7,LV:10,MIA:12,SF:14,GB:5,TB:9,LAR:8,CIN:8,BUF:8,LAC:12,NYJ:9,NE:14,PIT:5,TEN:10,DEN:12,MIN:6,DAL:10,NYG:14,HOU:6,JAX:8,SEA:8,CAR:14,CHI:5,KC:10,CLE:9,NO:11,WAS:12,ARI:8,IND:11};
+  static RAW = [
+    ["Ja'Marr Chase","WR","CIN",352,0.90],["Bijan Robinson","RB","ATL",340,1.22],["Jahmyr Gibbs","RB","DET",328,1.12],
+    ["Justin Jefferson","WR","MIN",318,0.88,-1],["CeeDee Lamb","WR","DAL",306,0.90],["Ashton Jeanty","RB","LV",300,1.22],
+    ["Saquon Barkley","RB","PHI",312,1.20],["Puka Nacua","WR","LAR",298,0.88],["Malik Nabers","WR","NYG",292,0.95,7],
+    ["Amon-Ra St. Brown","WR","DET",284,0.86],["De'Von Achane","RB","MIA",288,1.12],["Derrick Henry","RB","BAL",282,1.24],
+    ["Brock Bowers","TE","LV",262,0.90],["Nico Collins","WR","HOU",272,0.95],["Christian McCaffrey","RB","SF",275,1.10],
+    ["Brian Thomas Jr.","WR","JAX",268,0.95],["Josh Jacobs","RB","GB",268,1.20],["Drake London","WR","ATL",258,0.90],
+    ["A.J. Brown","WR","PHI",252,0.92],["Josh Allen","QB","BUF",402,1.30,-5],["Bucky Irving","RB","TB",258,1.18],
+    ["Trey McBride","TE","ARI",238,0.90,6],["Lamar Jackson","QB","BAL",392,1.32],["Kyren Williams","RB","LAR",252,1.18],
+    ["Jaxon Smith-Njigba","WR","SEA",246,0.86,-5],["Tee Higgins","WR","CIN",236,0.90,8],["Ladd McConkey","WR","LAC",232,0.86],
+    ["James Cook","RB","BUF",240,1.20],["Jayden Daniels","QB","WAS",378,1.30],["Garrett Wilson","WR","NYJ",228,0.90,11],
+    ["Chase Brown","RB","CIN",236,1.18,5],["Omarion Hampton","RB","LAC",228,1.20],["George Kittle","TE","SF",218,0.90],
+    ["Breece Hall","RB","NYJ",222,1.14,-7],["Tetairoa McMillan","WR","CAR",218,0.95],["Jalen Hurts","QB","PHI",356,1.30],
+    ["Rome Odunze","WR","CHI",208,0.95],["TreVeyon Henderson","RB","NE",214,1.16],["Patrick Mahomes","QB","KC",348,1.20],
+    ["Sam LaPorta","TE","DET",196,0.90],["Joe Burrow","QB","CIN",344,1.20],["Xavier Worthy","WR","KC",196,0.95],
+    ["Jameson Williams","WR","DET",200,0.95],["Tyler Warren","TE","IND",184,0.90,8],["Kaleb Johnson","RB","PIT",190,1.20],
+    ["Jerry Jeudy","WR","CLE",188,0.86],["Bo Nix","QB","DEN",322,1.28],["Chris Olave","WR","NO",182,0.88],
+    ["Tony Pollard","RB","TEN",182,1.18],["Caleb Williams","QB","CHI",312,1.30],["RJ Harvey","RB","DEN",176,1.18],
+    ["Kyler Murray","QB","ARI",300,1.30],["David Njoku","TE","CLE",158,0.90],["Colston Loveland","TE","CHI",146,0.90],
+    ["Micah Parsons","IDP","DAL",196,1.0],["Fred Warner","IDP","SF",188,1.0],["Nick Bosa","IDP","SF",174,1.0],
+    ["Brandon Aubrey","K","DAL",158,1.0],["Broncos D/ST","DEF","DEN",148,1.0],["Cameron Dicker","K","LAC",146,1.0],
+    ["Eagles D/ST","DEF","PHI",136,1.0],["Jake Bates","K","DET",140,1.0],["Texans D/ST","DEF","HOU",130,1.0]
+  ];
+  static REPL = {QB:12,RB:30,WR:36,TE:14,K:12,DEF:12,IDP:12};
+  static TIERGAP = {QB:20,RB:15,WR:14,TE:20,K:8,DEF:8,IDP:10};
+  static POS_HUE = {QB:300,RB:150,WR:250,TE:65,K:20,DEF:200,IDP:35};
+  static GRADES = ["Weak","Below Average","Average","Above Average","Elite"];
+  static POOLS = {};
+
+  static hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h;}
+  static posColor(p,light){const h=Component.POS_HUE[p]||260;
+    return light?{bg:"oklch(0.93 0.045 "+h+")",fg:"oklch(0.42 0.11 "+h+")"}:{bg:"oklch(0.30 0.055 "+h+")",fg:"oklch(0.86 0.09 "+h+")"};}
+  static slotForPick(n){const r=Math.ceil(n/12),i=n-(r-1)*12;return r%2?i:13-i;}
+  static roundOf(n){return Math.ceil(n/12);}
+
+  static getPool(league){
+    if(Component.POOLS[league])return Component.POOLS[league];
+    const list=[];
+    Component.RAW.forEach((r,i)=>{
+      const [name,pos,team,base,tm,d]=r;
+      if(pos==="IDP"&&league!=="tacos")return;
+      const ecr=list.length?0:0;
+      const proj=league==="tacos"?Math.round(base*tm*10)/10:base;
+      const rank=i+1;
+      const delta=d!==undefined?d:((rank*37)%13)-6;
+      const h=Component.hash(team);
+      list.push({id:name,name:name,pos:pos,team:team,bye:Component.TEAM_BYE[team]||9,proj:proj,ecr:rank,
+        adp:Math.max(1,rank+delta),adpDelta:delta,
+        ol:Component.GRADES[h%5],def:Component.GRADES[(h>>3)%5],env:Component.GRADES[(h>>6)%5]});
+    });
+    const byPos={};
+    list.forEach(p=>{(byPos[p.pos]=byPos[p.pos]||[]).push(p);});
+    Object.keys(byPos).forEach(pos=>{
+      const arr=byPos[pos].sort((a,b)=>b.proj-a.proj);
+      const gap=Component.TIERGAP[pos]||14;
+      let tier=1;
+      arr.forEach((p,i)=>{
+        if(i>0&&arr[i-1].proj-p.proj>=gap)tier++;
+        p.tier=tier;p.posRank=i+1;
+      });
+      const rep=arr[Math.min(arr.length-1,Component.REPL[pos]-1)];
+      arr.forEach((p,i)=>{
+        p.vor=Math.round((p.proj-rep.proj)*10)/10;
+        const nx=arr[i+1];
+        p.tierBreak=!!(nx&&nx.tier!==p.tier);
+        p.tbPts=nx?Math.round((p.proj-nx.proj)*10)/10:0;
+      });
+    });
+    Component.POOLS[league]=list;
+    return list;
+  }
+
+
+  state={league:"tacos",tab:"draft",sub:"team",search:"",pos:"ALL",sort:"rec",cmp:false,sel:[],
+    picks:[],cur:1,timer:60,sheet:null,sheetId:null,mySlot:8,
+    phase:"setup",step:0,api:"http://localhost:8080",health:"idle",leaguesState:"idle",leaguePicked:false,
+    syncState:"idle",syncPct:0,boardAll:false,ask:null,askInput:"",askMissed:false,clockMax:60,running:false,fixPick:null,fixSearch:"",confirmReset:false,
+    queue:[{id:"Tee Higgins",slot:"WR2",when:"within 6 of ADP"},{id:"Chase Brown",slot:"RB2",when:"tier nearly empty"}],
+    rules:{wr2r4:true,noTE:true,bye2:true,reach:true,bq:true},
+    feedFilter:"all",toast:null,device:this.props.device||"phone",theme:this.props.theme||"dark",w:typeof window!=="undefined"?window.innerWidth:420};
+
+  componentDidMount(){
+    this._t=setInterval(()=>this.setState(s=>(s.running&&s.clockMax>0&&s.timer>0)?{timer:s.timer-1}:null),1000);
+    this._r=()=>this.setState({w:window.innerWidth});
+    window.addEventListener("resize",this._r);
+  }
+  componentDidUpdate(){const b=document.body;if(b)b.style.background=this.state.theme==="light"?"#e6e6ee":"#161826";}
+  componentWillUnmount(){clearInterval(this._t);clearInterval(this._s);clearTimeout(this._cr);window.removeEventListener("resize",this._r);if(this._to)clearTimeout(this._to);}
+  maxStep(){const S=this.state;if(S.health!=="ok")return 0;if(!S.leaguePicked)return 1;if(S.syncState!=="done")return 2;return 3;}
+  goStep(n){const S=this.state;
+    if(n===1&&S.leaguesState==="idle"){this.setState({leaguesState:"loading"});setTimeout(()=>this.setState({leaguesState:"ok"}),520);}
+    this.setState({step:n});}
+  checkHealth(){this.setState({health:"checking"});setTimeout(()=>this.setState({health:"ok"}),780);}
+  startSync(){if(this.state.syncState==="running")return;
+    this.setState({syncState:"running",syncPct:0});clearInterval(this._s);
+    this._s=setInterval(()=>this.setState(st=>{const p=Math.min(100,st.syncPct+7);
+      if(p>=100){clearInterval(this._s);return{syncPct:100,syncState:"done"};}return{syncPct:p};}),55);}
+  enterDraft(){this.setState(s=>({phase:"draft",tab:"draft",sheet:null,timer:s.timer||s.clockMax}));}
+  resetDraft(){this.setState(s=>({phase:"setup",step:3,sheet:null,sel:[],confirmReset:false,
+    picks:[],cur:1,timer:s.clockMax,running:false}));}
+  undoLast(){this.setState(s=>{const p=s.picks.slice(0,-1),last=s.picks[s.picks.length-1];
+    if(!last)return null;return {picks:p,cur:last.pick,timer:s.clockMax,running:false};});
+    this.toast("Undid the last pick. Clock held — start it when the room resumes.");}
+  replacePick(id){const n=this.state.fixPick;
+    this.setState(s=>({picks:s.picks.map(p=>p.pick===n?{pick:p.pick,slot:p.slot,id:id}:p),sheet:null,fixSearch:""}));
+    this.toast("Pick "+n+" corrected to "+id+".");}
+  askSubmit(){const q=(this.state.askInput||"").toLowerCase();
+    const map=[["steal","steals"],["fall","steals"],["value","steals"],["target","targets"],["who","targets"],
+      ["pick","targets"],["next","targets"],["roster","roster"],["need","roster"],["team","roster"],
+      ["bye","roster"],["run","runs"],["gone","runs"],["before","runs"]];
+    const hit=map.find(m=>q.indexOf(m[0])>=0);
+    if(hit)this.setState({ask:hit[1],askMissed:false,askInput:""});
+    else this.setState({askMissed:true});}
+  toast(t){this.setState({toast:t});if(this._to)clearTimeout(this._to);this._to=setTimeout(()=>this.setState({toast:null}),3600);}
+
+  cfg(){return this.state.league==="tacos"
+    ?{name:"Tacos & Cerveza",platform:"Yahoo",dot:"var(--color-accent)",slots:["QB","RB","RB","WR","WR","TE","FLEX","K","DEF","IDP"],bench:6,
+      scoring:"Pass TD 6 · rush yd 1/8 · rec yd 1/15 · 125/145/400 yardage bonuses · 40-yd explosive bonuses",
+      note:"Rushing-heavy and high variance. Workload RBs and rushing QBs inflate; target-volume WRs take the yardage haircut."}
+    :{name:"Fratasy",platform:"ESPN",dot:"var(--color-accent-2-400)",slots:["QB","RB","RB","WR","WR","TE","FLEX","K","DEF"],bench:6,
+      scoring:"Full PPR · pass TD 4 · 0.1/yd · standard defense brackets · keeper league",
+      note:"Conventional full PPR. Receiving volume holds its value; no IDP slot, so the roster is one starter shorter."};}
+
+  derive(){
+    const S=this.state,pool=Component.getPool(S.league),cfg=this.cfg();
+    const takenBy={};S.picks.forEach(p=>{takenBy[p.id]=p;});
+    const mine=S.picks.filter(p=>p.slot===S.mySlot).map(p=>pool.find(x=>x.id===p.id)).filter(Boolean);
+    const slots=cfg.slots.map(s=>({slot:s,p:null}));
+    const bench=[];
+    mine.forEach(p=>{
+      let s=slots.find(x=>!x.p&&x.slot===p.pos);
+      if(!s&&["RB","WR","TE"].indexOf(p.pos)>=0)s=slots.find(x=>!x.p&&x.slot==="FLEX");
+      if(s)s.p=p;else bench.push(p);
+    });
+    const label=(sl,i)=>{const same=cfg.slots.filter(x=>x===sl);return same.length>1?sl+(cfg.slots.slice(0,i+1).filter(x=>x===sl).length):sl;};
+    slots.forEach((s,i)=>{s.label=label(s.slot,i);});
+    const byeCount={};
+    slots.forEach(s=>{if(s.p)byeCount[s.p.bye]=(byeCount[s.p.bye]||0)+1;});
+    const round=Component.roundOf(S.cur);
+    const nextMine=(()=>{let n=S.cur;while(n<=180){if(Component.slotForPick(n)===S.mySlot)return n;n++;}return S.cur;})();
+    const emptyFor=pos=>slots.find(s=>!s.p&&s.slot===pos);
+    const flexOpen=!!slots.find(s=>!s.p&&s.slot==="FLEX");
+    const wrCount=mine.filter(p=>p.pos==="WR").length;
+    const avail=pool.filter(p=>!takenBy[p.id]);
+    const vors=avail.map(p=>p.vor);
+    const maxV=Math.max.apply(null,vors),minV=Math.min.apply(null,vors);
+    const rows=avail.map(p=>{
+      const e=emptyFor(p.pos);
+      let need=e?1:(flexOpen&&["RB","WR","TE"].indexOf(p.pos)>=0?0.55:0.10);
+      if(p.pos==="K"||p.pos==="DEF")need=round>=13?1:0.02;
+      if(p.pos==="IDP")need=round>=12?0.9:0.04;
+      if(p.pos==="QB"&&!e)need=0.04;
+      const reach=Math.round(p.adp-S.cur);
+      const vorN=(p.vor-minV)/Math.max(1,maxV-minV);
+      const valN=Math.max(0,Math.min(1,(S.cur-p.adp+8)/26));
+      const cliff=p.tierBreak?Math.min(1,p.tbPts/34):0;
+      const byeHit=byeCount[p.bye]>=2&&need>0.5;
+      const viol=[];
+      if(S.rules.noTE&&p.pos==="TE"&&round<9)viol.push("no TE before R9");
+      if(S.rules.bq&&p.pos==="QB"&&!e)viol.push("no backup QB");
+      if(S.rules.reach&&reach>12)viol.push("reach cap 12");
+      if(S.rules.wr2r4&&round>=4&&wrCount<2&&p.pos!=="WR"&&need<1)viol.push("2 WR by R4 unmet");
+      if(S.rules.bye2&&byeHit)viol.push("max 2 per bye");
+      let score=0.38*vorN+0.24*need+0.14*valN+0.10*cliff+0.06*Math.min(1,p.proj/400)-(byeHit?0.14:0)-viol.length*0.11;
+      let fit,tone;
+      if(viol.length&&viol[0]!=="max 2 per bye"){fit="Rule conflict · "+viol[0];tone="bad";}
+      else if(byeHit){fit="Bye conflict · 2 starters already in week "+p.bye;tone="warn";}
+      else if(reach>12){fit="Reach · "+reach+" picks ahead of ADP";tone="warn";}
+      else if(e&&p.tierBreak){fit="Strong fit · fills "+e.label+", last of tier "+p.tier;tone="good";}
+      else if(e){fit="Strong fit · fills "+e.label;tone="good";}
+      else if(p.tierBreak&&(flexOpen||need>0.4)){fit="Good value · last of tier "+p.tier+" ("+p.tbPts+" pt cliff)";tone="good";}
+      else if(need<=0.12)fit="Low need · "+p.pos+" already filled",tone="dim";
+      else if(reach<-6)fit="Value · "+Math.abs(reach)+" picks past ADP",tone="good";
+      else fit="Depth · "+p.pos+" bench value",tone="dim";
+      const reasons=[];
+      if(e)reasons.push({t:"fills "+e.label+" — your highest open starting slot",c:"good"});
+      if(p.posRank<=Math.ceil(Component.REPL[p.pos]/12*3))reasons.push({t:"highest-value available "+p.pos+" (VOR "+p.vor+")",c:"good"});
+      if(p.tierBreak)reasons.push({t:"next "+p.pos+" tier starts "+p.tbPts+" projected points lower",c:"good"});
+      if(p.adpDelta>4)reasons.push({t:"market has him "+p.adpDelta+" picks later than consensus rank",c:"good"});
+      if(reach>12)reasons.push({t:"but you would be reaching "+reach+" picks ahead of ADP",c:"warn"});
+      if(byeHit)reasons.push({t:"but week "+p.bye+" already carries 2 starters",c:"warn"});
+      if(!reasons.length)reasons.push({t:"depth only — no starting slot open at "+p.pos,c:"dim"});
+      return Object.assign({},p,{need:need,reach:reach,score:score,fit:fit,tone:tone,viol:viol,reasons:reasons.slice(0,4),byeHit:byeHit});
+    });
+    const teams=[];
+    for(let k=1;k<=12;k++){
+      const ps=S.picks.filter(p=>p.slot===k).map(p=>pool.find(x=>x.id===p.id)).filter(Boolean);
+      const sl=cfg.slots.map(x=>({slot:x,p:null}));
+      ps.forEach(p=>{let t=sl.find(x=>!x.p&&x.slot===p.pos);
+        if(!t&&["RB","WR","TE"].indexOf(p.pos)>=0)t=sl.find(x=>!x.p&&x.slot==="FLEX");if(t)t.p=p;});
+      const proj=sl.filter(x=>x.p).reduce((a,x)=>a+x.p.proj,0);
+      const value=S.picks.filter(p=>p.slot===k).reduce((a,p)=>{const pl=pool.find(x=>x.id===p.id);return a+(pl?pl.adp-p.pick:0);},0);
+      teams.push({k:k,n:ps.length,proj:Math.round(proj*10)/10,value:Math.round(value)});
+    }
+    return {pool,cfg,takenBy,mine,slots,bench,byeCount,round,nextMine,rows,avail,teams};
+  }
+
+  toneColor(t){const L=this.state.theme==="light";
+    if(t==="good")return L?"oklch(0.50 0.13 155)":"oklch(0.80 0.11 155)";
+    if(t==="warn")return L?"oklch(0.54 0.13 62)":"oklch(0.80 0.12 78)";
+    if(t==="bad")return L?"oklch(0.52 0.19 25)":"oklch(0.70 0.15 25)";
+    return "var(--color-neutral-500)";}
+
+  doDraft(id){
+    const S=this.state;
+    const slot=Component.slotForPick(S.cur);
+    const mine=slot===S.mySlot;
+    this.setState(s=>({picks:s.picks.concat([{pick:s.cur,slot:slot,id:id}]),cur:s.cur+1,timer:s.clockMax,running:true,
+      sheet:null,sel:s.sel.filter(x=>x!==id),queue:s.queue.filter(q=>q.id!==id)}));
+    this.toast(mine?"Pick "+S.cur+" — "+id+" to your roster. Slots re-derived.":"Pick "+S.cur+" — "+id+" off the board.");
+  }
+  setLeague(l){
+    if(l===this.state.league)return;
+    const before=this.derive().rows.slice(0,60).sort((a,b)=>b.score-a.score).map(r=>r.id);
+    this.setState({league:l,sheet:null,sel:[]},()=>{
+      const after=this.derive().rows.sort((a,b)=>b.score-a.score).map(r=>r.id);
+      let moved=0;
+      after.slice(0,25).forEach((id,i)=>{const j=before.indexOf(id);if(j>=0&&Math.abs(j-i)>=8)moved++;});
+      this.toast("Board re-derived under "+this.cfg().name+" scoring — "+moved+" of the top 25 moved 8+ spots.");
+    });
+  }
+
+  renderVals(){
+    const S=this.state,D=this.derive(),cfg=D.cfg;
+    const phone=S.device==="phone";
+    const light=S.theme==="light";
+    const isMobile=phone||S.w<1024;
+    const tc=t=>this.toneColor(t);
+    const chip=(active)=>active
+      ?{bg:"rgba(145,132,217,.16)",fg:"var(--color-accent-200)",bd:"var(--color-accent-600)"}
+      :{bg:"transparent",fg:"var(--color-neutral-500)",bd:"var(--color-neutral-800)"};
+
+    const needChips=D.slots.filter(s=>s.slot!=="K"&&s.slot!=="DEF").map(s=>{
+      const filled=!!s.p;
+      return {label:s.label,bg:filled?"transparent":"rgba(145,132,217,.14)",
+        fg:filled?"var(--color-neutral-700)":"var(--color-accent-200)",
+        bd:filled?"var(--color-neutral-900)":"var(--color-accent-700)"};
+    });
+
+    const t=S.timer;
+    const untimed=S.clockMax===0;
+    const timerColor=untimed?"var(--color-neutral-600)":(!S.running?"var(--color-neutral-500)":t<=10?tc("bad"):t<=25?tc("warn"):"var(--color-neutral-300)");
+    const timerLabel=untimed?"—:—":Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
+    const onClockSlot=Component.slotForPick(S.cur);
+    const onClockName="Team "+onClockSlot;
+    const isMine=onClockSlot===S.mySlot;
+    const away=D.nextMine-S.cur;
+
+    const queueMode=S.pos==="QUEUE";
+    let list=D.rows.filter(r=>{
+      if(S.pos==="QUEUE")return S.queue.some(q=>q.id===r.id);
+      if(S.pos!=="ALL"&&r.pos!==S.pos)return false;
+      if(S.search&&r.name.toLowerCase().indexOf(S.search.toLowerCase())<0)return false;
+      return true;
+    });
+    const sortFn={rec:(a,b)=>b.score-a.score,vor:(a,b)=>b.vor-a.vor,adp:(a,b)=>a.adp-b.adp,proj:(a,b)=>b.proj-a.proj}[S.sort];
+    list=list.sort(sortFn).slice(0,40);
+
+    const rows=list.map(r=>{
+      const pc=Component.posColor(r.pos,light);
+      const val=r.adpDelta>=4?{t:"Value +"+r.adpDelta,bg:"rgba(120,200,150,.16)",fg:tc("good"),show:true}
+        :r.adpDelta<=-4?{t:"Reach "+r.adpDelta,bg:"rgba(230,170,90,.14)",fg:tc("warn"),show:true}
+        :{t:"",bg:"transparent",fg:"transparent",show:false};
+      const sel=S.sel.indexOf(r.id)>=0;
+      const qi=queueMode?S.queue.find(x=>x.id===r.id):null;
+      let qFit=null;
+      if(qi){
+        if(r.adp<D.nextMine-2)qFit={t:"Likely gone before your pick at "+D.nextMine,c:"warn"};
+        else if(r.need>=1)qFit={t:"Recommended now · fills "+(D.slots.find(x=>!x.p&&x.slot===r.pos)||{label:"FLEX"}).label,c:"good"};
+        else qFit={t:"Likely available at "+D.nextMine,c:"good"};
+      }
+      return {id:r.id,name:r.name,pos:r.pos,posBg:pc.bg,posFg:pc.fg,
+        meta:qi?("target "+qi.slot+" · draft when "+qi.when):(r.pos+r.posRank+" · "+r.team+" · Bye "+r.bye),
+        stats:"Tier "+r.tier+"  VOR "+(r.vor>0?"+":"")+r.vor+"  ADP "+r.adp,
+        valLabel:val.t,valBg:val.bg,valFg:val.fg,hasVal:val.show,
+        proj:r.proj.toFixed(1),fitText:qFit?qFit.t:r.fit,fitColor:qFit?tc(qFit.c):tc(r.tone),
+        queued:S.queue.some(q=>q.id===r.id),
+        bg:sel?"rgba(145,132,217,.10)":"transparent",
+        selectable:S.cmp,selBd:sel?"var(--color-accent-500)":"var(--color-neutral-700)",
+        selBg:sel?"var(--color-accent-400)":"transparent",selIcon:sel?"✓":"+",
+        select:(e)=>{e.stopPropagation();this.setState(s=>({sel:s.sel.indexOf(r.id)>=0?s.sel.filter(x=>x!==r.id):(s.sel.length<3?s.sel.concat([r.id]):s.sel)}));},
+        open:()=>this.setState({sheet:"player",sheetId:r.id}),
+        draft:(e)=>{e.stopPropagation();this.doDraft(r.id);},
+        btnLabel:isMine?"Draft":"Taken",
+        btnBd:isMine?"var(--color-accent-500)":"var(--color-neutral-700)",
+        btnBg:isMine?"rgba(145,132,217,.12)":"transparent",
+        btnFg:isMine?"var(--color-accent-200)":"var(--color-neutral-400)",
+        cliff:S.sort==="rec"?false:r.tierBreak,
+        cliffLabel:"tier "+r.tier+" ends · "+r.tbPts+" pt drop to tier "+(r.tier+1)};
+    });
+
+    const feedAll=S.picks.slice().reverse();
+    const feed=feedAll.filter(p=>{
+      if(S.feedFilter==="mine")return p.slot===S.mySlot;
+      if(S.feedFilter==="rb")return (D.pool.find(x=>x.id===p.id)||{}).pos==="RB";
+      if(S.feedFilter==="wr")return (D.pool.find(x=>x.id===p.id)||{}).pos==="WR";
+      return true;
+    }).map(p=>{
+      const pl=D.pool.find(x=>x.id===p.id)||{pos:"?",team:"",bye:0};
+      const pc=Component.posColor(pl.pos,light);
+      const mine=p.slot===S.mySlot;
+      return {pickNo:String(p.pick),pos:pl.pos,posBg:pc.bg,posFg:pc.fg,name:p.id,
+        teamLabel:(mine?"You · Team "+p.slot:"Team "+p.slot)+" · "+pl.team+" · Bye "+pl.bye,
+        teamColor:mine?"var(--color-accent-300)":"var(--color-neutral-600)",
+        rowBg:mine?"rgba(145,132,217,.07)":"transparent",
+        actionLabel:p.pick===S.cur-1?"Undo":"Fix",
+        actionColor:p.pick===S.cur-1?tc("warn"):"var(--color-neutral-500)",
+        actionBd:p.pick===S.cur-1?"rgba(230,170,90,.35)":"var(--color-neutral-800)",
+        action:p.pick===S.cur-1?()=>this.undoLast():()=>this.setState({sheet:"fix",fixPick:p.pick,fixSearch:""})};
+    });
+
+    // ---- league dashboard ----
+    const pickedPl=S.picks.map(p=>({p:p,pl:D.pool.find(x=>x.id===p.id)})).filter(x=>x.pl);
+    const avgReach=pickedPl.length?Math.round(pickedPl.reduce((a,x)=>a+(x.pl.adp-x.p.pick),0)/pickedPl.length*10)/10:0;
+    const last8=pickedPl.slice(-8);
+    const runCount={};last8.forEach(x=>{runCount[x.pl.pos]=(runCount[x.pl.pos]||0)+1;});
+    const runTop=Object.keys(runCount).sort((a,b)=>runCount[b]-runCount[a])[0];
+    const runLine=!last8.length?"No picks recorded yet — the pulse fills in as you mark names off."
+      :runCount[runTop]>=4?runCount[runTop]+" of the last "+last8.length+" picks were "+runTop+" — the run is on."
+      :"No run in progress · last "+last8.length+" picks spread across "+Object.keys(runCount).length+" positions.";
+    const runColor=last8.length&&runCount[runTop]>=4?tc("warn"):"var(--color-neutral-500)";
+    const splitCounts={};pickedPl.forEach(x=>{splitCounts[x.pl.pos]=(splitCounts[x.pl.pos]||0)+1;});
+    const splitKeys=Object.keys(splitCounts).sort((a,b)=>splitCounts[b]-splitCounts[a]);
+    const posSplit=splitKeys.map(k=>({w:Math.round(splitCounts[k]/Math.max(1,pickedPl.length)*100)+"%",
+      c:Component.posColor(k,light).fg,label:k+" "+splitCounts[k]}));
+    const ranked=D.teams.slice().sort((a,b)=>b.proj-a.proj).map((t,i)=>Object.assign({rank:i+1},t));
+    let lbSrc=S.boardAll?ranked:ranked.slice(0,4);
+    if(!S.boardAll&&!lbSrc.some(t=>t.k===S.mySlot)){const me=ranked.find(t=>t.k===S.mySlot);if(me)lbSrc=lbSrc.concat([me]);}
+    const leaderboard=lbSrc.map(t=>({rank:String(t.rank),
+      name:(t.k===S.mySlot?"You · Team "+t.k:"Team "+t.k)+" · "+t.n+" picks",
+      nameColor:t.k===S.mySlot?"var(--color-accent-300)":"var(--color-neutral-300)",
+      value:(t.value>0?"+":"")+t.value,
+      valueColor:t.value>0?tc("good"):t.value<0?tc("warn"):"var(--color-neutral-600)",
+      proj:t.proj?t.proj.toFixed(0):"—"}));
+
+    // ---- personal dashboard ----
+    const myPicks=pickedPl.filter(x=>x.p.slot===S.mySlot);
+    const myProj=D.slots.filter(x=>x.p).reduce((a,x)=>a+x.p.proj,0);
+    const myVor=Math.round(myPicks.reduce((a,x)=>a+x.pl.vor,0)*10)/10;
+    const myValue=Math.round(myPicks.reduce((a,x)=>a+(x.pl.adp-x.p.pick),0));
+    const worstBye=Object.keys(D.byeCount).sort((a,b)=>D.byeCount[b]-D.byeCount[a])[0];
+    const myRank=(ranked.find(t=>t.k===S.mySlot)||{rank:"—"}).rank;
+    const myStats=[
+      {k:"starters proj",v:myProj?myProj.toFixed(0):"—",color:"var(--color-text)",note:D.slots.filter(x=>x.p).length+" of "+D.slots.length+" slots filled"},
+      {k:"league rank",v:myPicks.length?"#"+myRank:"—",color:myPicks.length&&myRank<=4?tc("good"):"var(--color-text)",note:"by projected starters"},
+      {k:"vor captured",v:myPicks.length?(myVor>0?"+":"")+myVor:"—",color:myVor>0?tc("good"):"var(--color-text)",note:"over replacement, all picks"},
+      {k:"value vs adp",v:myPicks.length?(myValue>0?"+":"")+myValue:"—",color:myValue>0?tc("good"):myValue<0?tc("warn"):"var(--color-text)",note:myValue>0?"picks of value banked":"picks of reach"}];
+    let myVerdict,myVerdictTone;
+    if(!myPicks.length){myVerdict="Nothing drafted yet. Metrics fill in from your first pick.";myVerdictTone="dim";}
+    else if(worstBye&&D.byeCount[worstBye]>=3){myVerdict="Week "+worstBye+" is carrying "+D.byeCount[worstBye]+" starters — that is the thing to fix next.";myVerdictTone="warn";}
+    else if(myValue<-8){myVerdict="You are "+Math.abs(myValue)+" picks ahead of ADP across the draft. Let the board come to you.";myVerdictTone="warn";}
+    else if(myRank<=3){myVerdict="Top "+myRank+" on projected starters with "+D.slots.filter(x=>!x.p).length+" slots still open.";myVerdictTone="good";}
+    else {myVerdict="Middle of the room. "+(D.slots.filter(x=>!x.p)[0]||{label:"bench"}).label+" is the slot doing the most damage.";myVerdictTone="dim";}
+
+    // ---- agent answers ----
+    const askDefs=[["targets","Who should I target at "+D.nextMine+"?"],["steals","Any steals on the board?"],
+      ["roster","Where does my roster stand?"],["runs","What goes before my next pick?"]];
+    let askTitle="",askLines=[],askTools="";
+    if(S.sheet==="ask"&&S.ask){
+      const byScore=D.rows.slice().sort((a,b)=>b.score-a.score);
+      if(S.ask==="targets"){
+        askTitle="Three names for pick "+D.nextMine;
+        askLines=byScore.slice(0,3).map(r=>({t:r.name+" · "+r.pos+r.posRank+" · VOR "+(r.vor>0?"+":"")+r.vor+" — "+r.fit.toLowerCase(),color:tc(r.tone)}));
+        const gone=byScore.slice(0,3).filter(r=>r.adp<D.nextMine-2).length;
+        askLines.push({t:gone?gone+" of the three are projected to go before "+D.nextMine+" — queue the other "+(3-gone)+" as the fallback.":"All three project to survive to "+D.nextMine+"; take the open slot over the higher VOR.",color:"var(--color-neutral-400)"});
+        askTools="boards.get(scope) · roster.state() · 3 rows read";
+      } else if(S.ask==="steals"){
+        const fell=D.rows.filter(r=>S.cur-r.adp>=8).sort((a,b)=>b.vor-a.vor).slice(0,3);
+        askTitle=fell.length?"Fallen past ADP":"Nothing has fallen far yet";
+        askLines=fell.length?fell.map(r=>({t:r.name+" · "+r.pos+r.posRank+" — ADP "+r.adp+", still here at "+S.cur+" ("+Math.round(S.cur-r.adp)+" picks past), VOR "+(r.vor>0?"+":"")+r.vor,color:tc("good")}))
+          :[{t:"The room is drafting close to ADP — the widest gap on the board is "+Math.round(Math.max.apply(null,D.rows.map(r=>S.cur-r.adp)))+" picks.",color:"var(--color-neutral-400)"}];
+        if(fell.length)askLines.push({t:"Reaching for a need is defensible; passing a "+fell[0].pos+" this far past ADP usually is not.",color:"var(--color-neutral-400)"});
+        askTools="boards.get(scope) · adp_delta scan over "+D.rows.length+" rows";
+      } else if(S.ask==="roster"){
+        const open=D.slots.filter(x=>!x.p).map(x=>x.label);
+        askTitle="Roster at pick "+S.cur;
+        askLines=[{t:open.length?"Open starting slots: "+open.join(", ")+".":"Every starting slot is filled — the rest is bench and upside.",color:open.length?tc("warn"):tc("good")},
+          {t:"Projected starters "+(myProj?myProj.toFixed(0):"0")+" · "+(myPicks.length?"#"+myRank+" of 12":"no picks yet")+" · value vs ADP "+(myValue>0?"+":"")+myValue+".",color:"var(--color-neutral-400)"}];
+        if(worstBye)askLines.push({t:"Week "+worstBye+" carries "+D.byeCount[worstBye]+" starter"+(D.byeCount[worstBye]>1?"s":"")+".",color:D.byeCount[worstBye]>=2?tc("warn"):"var(--color-neutral-400)"});
+        askTools="roster.state() · leagues.get(id).settings.roster";
+      } else {
+        const soon=D.rows.filter(r=>r.adp<D.nextMine);
+        const byPos={};soon.forEach(r=>{byPos[r.pos]=(byPos[r.pos]||0)+1;});
+        askTitle="Before your pick at "+D.nextMine;
+        askLines=[{t:away+" picks to go. Expect roughly "+Object.keys(byPos).sort((a,b)=>byPos[b]-byPos[a]).slice(0,3).map(k=>byPos[k]+" "+k).join(", ")+" to come off the board.",color:"var(--color-neutral-400)"}];
+        const cliff=D.rows.filter(r=>r.tierBreak&&r.adp<D.nextMine).sort((a,b)=>b.tbPts-a.tbPts)[0];
+        if(cliff)askLines.push({t:cliff.pos+" tier "+cliff.tier+" ends with "+cliff.name+" — a "+cliff.tbPts+" point cliff that likely closes before you pick.",color:tc("warn")});
+        askLines.push({t:runLine,color:runColor});
+        askTools="boards.get(scope) · adp projection · draft.record_pick() proposed";
+      }
+    }
+
+    const slots=D.slots.map(s=>({slot:s.label,name:s.p?s.p.name:"Empty",
+      nameColor:s.p?"var(--color-text)":"var(--color-neutral-700)",
+      meta:s.p?s.p.pos+" · "+s.p.team+" · Bye "+s.p.bye+" · "+s.p.proj.toFixed(1)+" proj":"urgency "+(s.slot==="K"||s.slot==="DEF"||s.slot==="IDP"?"low · rounds 12+":"high · draft by round "+(s.slot==="FLEX"?7:6))+" · best available "+((D.rows.filter(r=>r.pos===s.slot||(s.slot==="FLEX"&&["RB","WR","TE"].indexOf(r.pos)>=0)).sort((a,b)=>b.score-a.score)[0]||{}).name||"—"),
+      bg:s.p?"var(--color-surface)":"rgba(145,132,217,.055)",
+      bd:s.p?"var(--color-neutral-800)":"var(--color-accent-800)",
+      tag:s.p?"filled":"open",tagBg:s.p?"var(--app-fill)":"rgba(145,132,217,.16)",
+      tagFg:s.p?"var(--color-neutral-500)":"var(--color-accent-200)"}));
+
+    const byeRows=Object.keys(D.byeCount).sort((a,b)=>a-b).map(w=>{
+      const n=D.byeCount[w],warn=n>=2;
+      return {week:"Week "+w,barW:Math.min(100,n*33)+"%",
+        color:warn?tc("warn"):"var(--color-accent-400)",
+        label:n+" starter"+(n>1?"s":"")};
+    });
+
+    const wrN=D.mine.filter(p=>p.pos==="WR").length,rbN=D.mine.filter(p=>p.pos==="RB").length;
+    const planDefs=[["R1","Best available RB/WR"],["R2","WR1"],["R3","WR2"],["R4",wrN>=2?"RB2 preferred — WR requirement satisfied":"WR2 or receiving RB"],
+      ["R5–R7",rbN>=2?"WR depth + upside":"RB/WR depth"],["R8","TE1 window opens"],["R9–R11","TE + high-upside bench"],["R12–R13","IDP / handcuff"],["R14+","DST, K, stash"]];
+    const plan=planDefs.map((d,i)=>{
+      const rn=i<4?i+1:i===4?6:i===5?8:i===6?10:i===7?12:14;
+      const done=D.round>rn,active=!done&&(i===3?D.round===4:D.round<=rn&&D.round>(i>0?0:0)&&rn>=D.round&&(i===0||true));
+      const isActive=(function(){if(i===0)return D.round===1;if(i===1)return D.round===2;if(i===2)return D.round===3;if(i===3)return D.round===4;if(i===4)return D.round>=5&&D.round<=7;if(i===5)return D.round===8;if(i===6)return D.round>=9&&D.round<=11;if(i===7)return D.round>=12&&D.round<=13;return D.round>=14;})();
+      const doneRow=!isActive&&D.round>rn;
+      const picked=D.mine.filter(p=>Component.roundOf(S.picks.find(x=>x.id===p.id).pick)===i+1)[0];
+      return {round:d[0],target:d[1],
+        bg:isActive?"rgba(145,132,217,.09)":"transparent",
+        bar:isActive?"var(--color-accent)":doneRow?"var(--color-neutral-800)":"transparent",
+        roundColor:isActive?"var(--color-accent-300)":"var(--color-neutral-600)",
+        targetColor:doneRow?"var(--color-neutral-600)":"var(--color-text)",
+        hasNote:!!(picked||isActive),
+        note:picked?"took "+picked.name:(isActive?"on the clock in "+away+" picks · "+(D.slots.filter(x=>!x.p).slice(0,2).map(x=>x.label).join(" / "))+" open":"")};
+    });
+
+    const ruleDefs=[["wr2r4","2 WR by round 4",wrN>=2?["satisfied — "+wrN+" WR rostered","good"]:["unmet — "+wrN+" of 2 WR, "+away+" picks to fix","warn"]],
+      ["noTE","No TE before round 9",D.round<9?["active — TE picks flagged until R9","dim"]:["expired","dim"]],
+      ["bye2","Max 2 starters per bye",Object.keys(D.byeCount).some(w=>D.byeCount[w]>=2)?["at the cap in week "+Object.keys(D.byeCount).filter(w=>D.byeCount[w]>=2).join(", "),"warn"]:["clear","good"]],
+      ["reach","No reach beyond 12 picks",["active — "+D.rows.filter(r=>r.reach>12).length+" candidates flagged","dim"]],
+      ["bq","No backup QB",D.slots.find(s=>s.slot==="QB").p?["QB filled — all other QBs flagged","dim"]:["QB slot open","dim"]]];
+    const rules=ruleDefs.map(r=>{
+      const on=S.rules[r[0]];
+      return {label:r[1],status:on?r[2][0]:"off",statusColor:on?tc(r[2][1]):"var(--color-neutral-700)",
+        swBg:on?"rgba(145,132,217,.28)":"transparent",swBd:on?"var(--color-accent-600)":"var(--color-neutral-700)",
+        knobX:on?"21px":"2px",knob:on?"var(--color-accent-300)":"var(--color-neutral-600)",
+        on:()=>this.setState(s=>({rules:Object.assign({},s.rules,{[r[0]]:!s.rules[r[0]]})}))};
+    });
+
+    const gradeIdx=g=>Component.GRADES.indexOf(g);
+    const gradeColor=g=>gradeIdx(g)>=3?tc("good"):gradeIdx(g)===2?"var(--color-neutral-400)":tc("warn");
+
+    const sheet=S.sheet;
+    const sp=sheet==="player"?D.rows.find(r=>r.id===S.sheetId):null;
+    let sheetTitle="",sheetSub="";
+    let psStats=[],psReasons=[],psGrades=[],psCross="",psAvail="",psDraftLabel="",psQueueLabel="";
+    if(sp){
+      sheetTitle=sp.name;
+      sheetSub=sp.pos+sp.posRank+" · "+sp.team+" · Bye "+sp.bye+" · Tier "+sp.tier;
+      psStats=[{k:"proj",v:sp.proj.toFixed(1),color:"var(--color-text)"},{k:"vor",v:(sp.vor>0?"+":"")+sp.vor,color:sp.vor>0?tc("good"):"var(--color-neutral-400)"},
+        {k:"tier",v:String(sp.tier),color:"var(--color-text)"},{k:"adp",v:String(sp.adp),color:"var(--color-text)"},
+        {k:"rank ecr",v:String(sp.ecr),color:"var(--color-text)"},{k:"adp delta",v:(sp.adpDelta>0?"+":"")+sp.adpDelta,color:sp.adpDelta>0?tc("good"):tc("warn")}];
+      psReasons=sp.reasons.map(r=>({text:r.t,color:tc(r.c)}));
+      psGrades=[["OL",sp.ol],["Defense",sp.def],["Fantasy env",sp.env]].map(g=>({k:g[0],v:g[1],color:gradeColor(g[1]),
+        seg:[0,1,2,3,4].map(i=>({c:i<=gradeIdx(g[1])?gradeColor(g[1]):"var(--app-fill-2)"}))}));
+      const other=Component.getPool(S.league==="tacos"?"fratasy":"tacos").find(x=>x.id===sp.id);
+      psCross=other?"In "+(S.league==="tacos"?"Fratasy":"Tacos & Cerveza")+": "+other.pos+other.posRank+" · "+other.proj.toFixed(1)+" proj · VOR "+(other.vor>0?"+":"")+other.vor+" ("+(sp.posRank<other.posRank?"+"+(other.posRank-sp.posRank)+" spots better here":sp.posRank>other.posRank?(sp.posRank-other.posRank)+" spots worse here":"same")+")":"Not rostered in the other league.";
+      psAvail=sp.adp<D.nextMine-2?"Expected gone before your pick at "+D.nextMine+" (ADP "+sp.adp+").":"Reasonable odds he survives to your pick at "+D.nextMine+" (ADP "+sp.adp+").";
+      psDraftLabel=isMine?"Draft at "+S.cur:"Mark taken at "+S.cur;
+      psQueueLabel=S.queue.some(q=>q.id===sp.id)?"Queued":"Queue";
+    }
+    if(sheet==="league"){sheetTitle="Switch league";sheetSub="Board, roster shape, rules and byes all re-derive.";}
+    if(sheet==="compare"){sheetTitle="Compare";sheetSub=S.sel.length+" players · "+cfg.name+" scoring";}
+    if(sheet==="ask"){sheetTitle="Draft agent";sheetSub="Grounded in the "+cfg.name+" board and your roster";}
+    if(sheet==="emergency"){sheetTitle="Emergency recommendation";sheetSub=(untimed?"Untimed":"Timer "+S.timer+"s")+" · one tap, no reading";}
+    let fixRows=[];
+    if(sheet==="fix"&&S.fixPick!=null){
+      const cur=S.picks.find(p=>p.pick===S.fixPick);
+      sheetTitle="Correct pick "+S.fixPick;
+      sheetSub="Recorded as "+(cur?cur.id:"—")+" · pick the player actually taken";
+      const q=S.fixSearch.toLowerCase();
+      const cands=D.pool.filter(p=>!D.takenBy[p.id]||(cur&&p.id===cur.id))
+        .filter(p=>!q||p.name.toLowerCase().indexOf(q)>=0)
+        .sort((a,b)=>a.adp-b.adp).slice(0,40);
+      fixRows=cands.map(p=>{
+        const pc=Component.posColor(p.pos,light),isCur=!!(cur&&p.id===cur.id);
+        return {name:p.name,pos:p.pos,posBg:pc.bg,posFg:pc.fg,
+          note:isCur?"recorded":p.team+" · ADP "+p.adp,
+          bg:isCur?"rgba(145,132,217,.10)":"transparent",
+          on:()=>this.replacePick(p.id)};});
+    }
+
+    const selRows=S.sel.map(id=>D.rows.find(r=>r.id===id)).filter(Boolean);
+    const cmpCells=[];
+    if(sheet==="compare"&&selRows.length){
+      const metrics=[["Pos",r=>r.pos+r.posRank],["Fills",r=>{const s=D.slots.find(x=>!x.p&&x.slot===r.pos);return s?s.label:(r.need>0.4?"FLEX":"—");}],
+        ["Tier",r=>"T"+r.tier],["Proj",r=>r.proj.toFixed(1)],["VOR",r=>(r.vor>0?"+":"")+r.vor],
+        ["Value",r=>(r.adpDelta>0?"+":"")+r.adpDelta],["Bye",r=>"W"+r.bye+(r.byeHit?" ⚠":"")]];
+      cmpCells.push({v:"",bg:"var(--app-cell)",size:"11px",color:"var(--color-neutral-600)",font:"inherit",weight:"400"});
+      selRows.forEach(r=>cmpCells.push({v:r.name,bg:"var(--app-cell)",size:"12.5px",color:"var(--color-text)",font:"inherit",weight:"600"}));
+      metrics.forEach(m=>{
+        cmpCells.push({v:m[0],bg:"var(--app-cell-alt)",size:"11px",color:"var(--color-neutral-600)",font:"inherit",weight:"400"});
+        selRows.forEach(r=>cmpCells.push({v:m[1](r),bg:"var(--app-cell)",size:"12.5px",color:"var(--color-neutral-300)",font:"ui-monospace,'SFMono-Regular',Menlo,monospace",weight:"400"}));
+      });
+    }
+    const cmpSorted=selRows.slice().sort((a,b)=>(b.need-a.need)||(a.tier-b.tier)||(b.vor-a.vor)||(b.adpDelta-a.adpDelta)||((a.byeHit?1:0)-(b.byeHit?1:0)));
+    const cw=cmpSorted[0];
+
+    const emg=D.rows.filter(r=>r.reach<=15).sort((a,b)=>(b.need-a.need)||(b.vor-a.vor)).slice(0,3);
+
+    const navDefs=[["draft","Draft"],["board","Board"],["team","Team"],["strategy","Plan"]];
+
+    const tabIsC=["team","strategy"].indexOf(S.tab)>=0;
+    const sub=isMobile?(S.tab==="team"?"team":"strategy"):S.sub;
+
+    return {
+      isMobile:isMobile,
+      theme:S.theme,
+      themeLabel:S.theme==="light"?"Light":"Dark",
+      toggleTheme:()=>this.setState(s=>({theme:s.theme==="light"?"dark":"light"})),
+      pillDisp:S.w>=700?"block":"none",
+      shellPad:S.w<700?"0":(phone?"32px 0 14px":"32px 0 0"),
+      safeTop:S.w<700?"env(safe-area-inset-top)":"0px",
+      safeSetupTop:S.w<700?"calc(16px + env(safe-area-inset-top))":"16px",
+      safeBottom:"env(safe-area-inset-bottom)",
+      safeBottomPad:S.w<700?"calc(12px + env(safe-area-inset-bottom))":"12px",
+      listPad:"80px",
+      appW:phone?"393px":"100%",
+      appH:S.w<700?"100%":(phone?"min(852px, calc(100% - 46px))":"calc(100% - 32px)"),
+      appR:S.w<700?"0":(phone?"44px":"0"),
+      appBd:S.w<700?"0":(phone?"7px":"0"),
+      appShadow:phone?(light?"0 18px 50px rgba(30,30,50,.22)":"0 24px 60px rgba(0,0,0,.6)"):"none",
+      deviceLabel:phone?"iPhone 15 Pro":"Fit window",
+      toggleDevice:()=>this.setState(s=>({device:s.device==="phone"?"fit":"phone"})),
+      leagueName:cfg.name,leaguePlatform:cfg.platform,
+      openLeague:()=>this.setState({sheet:"league"}),
+      openEmergency:()=>this.setState({sheet:"emergency"}),
+      emgBorder:t<=25&&!untimed&&S.running?"oklch(0.62 0.16 25)":"var(--color-neutral-800)",
+      emgBg:t<=25&&!untimed&&S.running?"rgba(230,90,80,.16)":"transparent",
+      emgFg:t<=25&&!untimed&&S.running?tc("bad"):"var(--color-neutral-500)",
+      emgAnim:t<=15&&!untimed&&S.running?"pulseRed 1.4s infinite":"none",
+      pickLabel:"Pick "+S.cur+" · Round "+D.round,
+      onClockLabel:(isMine?"You are on the clock · Team "+S.mySlot:"On the clock · "+onClockName),
+      timerLabel:timerLabel,timerColor:timerColor,
+      timerPct:untimed?"0%":Math.round(S.timer/Math.max(1,S.clockMax)*100)+"%",
+      clockState:untimed?"untimed":S.running?"hold":"start",
+      clockStateColor:S.running?"var(--color-neutral-600)":tc("good"),
+      toggleClock:()=>{if(!untimed)this.setState(s=>({running:!s.running}));},
+      resetClock:()=>this.setState(s=>({timer:s.clockMax,running:true})),
+      turnLabel:isMine?"Your pick · "+S.cur:"You pick in "+away+" · at "+D.nextMine,
+      turnColor:isMine?tc("good"):"var(--color-neutral-500)",
+      needChips:needChips,
+
+      dispA:(!isMobile||S.tab==="board")?"flex":"none",flexA:isMobile?"1 1 auto":"0 0 300px",
+      dispB:(!isMobile||S.tab==="draft")?"flex":"none",flexB:"1 1 auto",
+      dispC:(!isMobile||tabIsC)?"flex":"none",flexC:isMobile?"1 1 auto":"0 0 340px",
+
+      feedFilters:[["all","All picks"],["mine","Your picks"],["rb","RB"],["wr","WR"]].map(f=>{
+        const c=chip(S.feedFilter===f[0]);return {label:f[1],bg:c.bg,fg:c.fg,bd:c.bd,on:()=>this.setState({feedFilter:f[0]})};}),
+      feed:feed,noFeed:feed.length===0,
+      pulseStats:[{k:"picks",v:String(S.picks.length),color:"var(--color-text)"},
+        {k:"round",v:String(D.round),color:"var(--color-text)"},
+        {k:"avg vs adp",v:(avgReach>0?"+":"")+avgReach,color:avgReach>=0?tc("good"):tc("warn")}],
+      runLine:runLine,runColor:runColor,posSplit:posSplit,
+      leaderboard:leaderboard,
+      boardAllLabel:S.boardAll?"Show top 4":"Show all 12",
+      toggleBoardAll:()=>this.setState(x=>({boardAll:!x.boardAll})),
+      myStats:myStats,myVerdict:myVerdict,myVerdictColor:tc(myVerdictTone),
+
+      search:S.search,onSearch:e=>this.setState({search:e.target.value}),
+      posFilters:["ALL","RB","WR","TE","QB","QUEUE"].map(p=>{
+        const c=chip(S.pos===p);
+        return {label:p==="ALL"?"All":p==="QUEUE"?"Queue "+S.queue.length:p,bg:c.bg,fg:c.fg,bd:c.bd,on:()=>this.setState({pos:p})};}),
+      sorts:[["rec","Recommended"],["vor","VOR"],["adp","ADP"],["proj","Proj"]].map(s=>{
+        const c=chip(S.sort===s[0]);return {label:s[1],bg:c.bg,fg:c.fg,bd:c.bd,on:()=>this.setState({sort:s[0]})};}),
+      toggleCompare:()=>this.setState(s=>({cmp:!s.cmp,sel:[]})),
+      cmpLabel:S.cmp?"Done":"Compare",
+      cmpBd:S.cmp?"var(--color-accent-600)":"var(--color-neutral-800)",
+      cmpBg:S.cmp?"rgba(145,132,217,.16)":"transparent",
+      cmpFg:S.cmp?"var(--color-accent-200)":"var(--color-neutral-500)",
+      rows:rows,noRows:rows.length===0,
+      showCompareBar:S.cmp&&S.sel.length>=2,
+      compareBarLabel:"Compare "+S.sel.length+" players",
+      openCompare:()=>this.setState({sheet:"compare"}),
+
+      subTabsDisp:isMobile?"none":"flex",
+      subTabs:[["team","Team"],["strategy","Plan"]].map(x=>{
+        const c=chip(sub===x[0]);return {label:x[1],bg:c.bg,fg:c.fg,bd:c.bd,
+          on:()=>this.setState({sub:x[0]})};}),
+      showTeam:sub==="team",showStrategy:sub==="strategy",
+      slots:slots,byeRows:byeRows,
+      benchLabel:D.bench.length?D.bench.map(p=>p.name).join(" · "):"Empty — "+cfg.bench+" bench spots and 1 IR remain.",
+      plan:plan,rules:rules,
+
+      navItems:navDefs.map(n=>({label:n[1],bar:S.tab===n[0]?"var(--color-accent)":"transparent",color:S.tab===n[0]?"var(--color-accent-300)":"var(--color-neutral-600)",
+        on:()=>this.setState({tab:n[0]})})),
+
+      sheetOpen:!!sheet,closeSheet:()=>this.setState({sheet:null}),stop:e=>e.stopPropagation(),
+      sheetTitle:sheetTitle,sheetSub:sheetSub,
+      isPlayerSheet:sheet==="player"&&!!sp,isLeagueSheet:sheet==="league",
+      isCompareSheet:sheet==="compare",isEmergencySheet:sheet==="emergency",isFixSheet:sheet==="fix",
+      fixRows:fixRows,fixSearch:S.fixSearch,onFixSearch:e=>this.setState({fixSearch:e.target.value}),
+      psStats:psStats,psReasons:psReasons,psGrades:psGrades,psCross:psCross,psAvail:psAvail,
+      psDraftLabel:psDraftLabel,psQueueLabel:psQueueLabel,
+      psDraft:()=>sp&&this.doDraft(sp.id),
+      psQueue:()=>{if(!sp)return;this.setState(s=>({queue:s.queue.some(q=>q.id===sp.id)?s.queue.filter(q=>q.id!==sp.id):s.queue.concat([{id:sp.id,slot:(D.slots.find(x=>!x.p&&x.slot===sp.pos)||{label:"FLEX"}).label,when:"within 6 of ADP"}])}));},
+
+      leagueCards:[["tacos","Tacos & Cerveza"],["fratasy","Fratasy"]].map(l=>{
+        const c=l[0]==="tacos"
+          ?{platform:"Yahoo",scoring:"Pass TD 6 · rush yd 1/8 · rec yd 1/15 · 125/145/400 yardage bonuses · 40-yd explosive bonuses",roster:"QB RB2 WR2 TE FLEX K DEF IDP · BN6 · IR1"}
+          :{platform:"ESPN",scoring:"Full PPR · pass TD 4 · 0.1/yd · standard defense brackets · keeper",roster:"QB RB2 WR2 TE FLEX K DEF · BN6 · IR1"};
+        const active=S.league===l[0];
+        return {name:l[1],platform:c.platform,scoring:c.scoring,roster:c.roster,
+          dot:active?"var(--color-accent)":"var(--color-neutral-700)",
+          bd:active?"var(--color-accent-600)":"var(--color-neutral-800)",
+          bg:active?"rgba(145,132,217,.09)":"var(--color-surface)",
+          activeLabel:active?"active":"switch",activeColor:active?"var(--color-accent-300)":"var(--color-neutral-600)",
+          on:()=>this.setLeague(l[0])};}),
+      leagueNote:cfg.note,
+      openAsk:()=>this.setState({sheet:"ask"}),
+      isAskSheet:sheet==="ask",
+      askNote:"Answers are computed here from the board and your roster — the agent tool surface is not wired yet. Free-form questions need it.",
+      askChips:askDefs.map(a=>{
+        const on=S.ask===a[0];
+        return {t:a[1],bd:on?"var(--color-accent-600)":"var(--color-neutral-800)",
+          bg:on?"rgba(145,132,217,.16)":"transparent",
+          fg:on?"var(--color-accent-200)":"var(--color-neutral-400)",
+          on:()=>this.setState({ask:a[0],askMissed:false})};}),
+      askAnswered:!!(sheet==="ask"&&S.ask),
+      askTitle:askTitle,askLines:askLines,askTools:askTools,
+      askInput:S.askInput,
+      onAskInput:e=>this.setState({askInput:e.target.value}),
+      onAskKey:e=>{if(e.key==="Enter")this.askSubmit();},
+      askSubmit:()=>this.askSubmit(),
+      askMissed:S.askMissed,
+      askMissedNote:"No local answer for that. With the agent tool surface wired — boards.get(scope), leagues.get(id), roster.state(), draft.record_pick() — this becomes a real conversation.",
+      backToSetup:()=>this.setState({phase:"setup",step:2,sheet:null,syncState:"idle",syncPct:0}),
+      sessionLine:S.picks.length+" picks recorded · on pick "+S.cur+" · slot "+S.mySlot+" · "+(S.clockMax?S.clockMax+"s clock":"untimed")+". Resetting returns you to setup with an empty board; rules and queue stay.",
+      resetLabel:S.confirmReset?"Tap again to clear "+S.picks.length+" picks":"Reset draft · back to setup",
+      resetBd:S.confirmReset?"oklch(0.62 0.16 25)":"var(--color-accent-500)",
+      resetBg:S.confirmReset?"rgba(230,90,80,.14)":"rgba(145,132,217,.12)",
+      resetFg:S.confirmReset?tc("bad"):"var(--color-accent-200)",
+      resetLive:()=>{if(S.confirmReset){this.resetDraft();this.toast("Board cleared. Set the room up again — position, clock, rules.");}
+        else{this.setState({confirmReset:true});if(this._cr)clearTimeout(this._cr);this._cr=setTimeout(()=>this.setState({confirmReset:false}),4000);}},
+
+      cmpCols:"88px repeat("+Math.max(1,selRows.length)+",1fr)",
+      cmpCells:cmpCells,
+      cmpWinner:cw?cw.name:"—",
+      cmpWhy:cw?cw.fit+". Ordering held on "+(cw.need>=1?"roster need":cw.tier===Math.min.apply(null,selRows.map(r=>r.tier))?"tier":"VOR")+"; "+(selRows.length>1?selRows.filter(r=>r!==cw).map(r=>r.name.split(" ").slice(-1)[0]+" ("+r.fit.split(" · ")[0].toLowerCase()+")").join(", "):"")+".":"",
+      cmpDraftLabel:cw?(isMine?"Draft "+cw.name:"Mark "+cw.name+" taken"):"—",
+      cmpDraft:()=>cw&&this.doDraft(cw.id),
+
+      emgIntro:"Top available, reaches over 15 picks removed, sorted by open starting slot then VOR. "+(isMine?"Your pick.":"Not your turn — this is who to want at "+D.nextMine+"."),
+      emgList:emg.map((r,i)=>({rank:String(i+1),rankColor:i===0?"var(--color-accent-300)":"var(--color-neutral-600)",
+        name:r.name,meta:r.pos+r.posRank+" · "+r.team+" · Bye "+r.bye+" · VOR "+(r.vor>0?"+":"")+r.vor,
+        fit:r.fit,fitColor:tc(r.tone),bd:i===0?"var(--color-accent-700)":"var(--color-neutral-800)",
+        draft:()=>this.doDraft(r.id)})),
+
+      inSetup:S.phase==="setup",
+      api:S.api,onApi:e=>this.setState({api:e.target.value}),
+      setupSteps:[["Connect","service"],["League","scope"],["Board","sync"],["Configure","position & rules"]].map((m,i)=>({
+        label:(i+1)+". "+m[0],
+        bar:i<S.step?"var(--color-accent-600)":i===S.step?"var(--color-accent)":"var(--color-neutral-800)",
+        color:i===S.step?"var(--color-accent-200)":i<S.step?"var(--color-neutral-500)":"var(--color-neutral-700)",
+        on:()=>{if(i<=this.maxStep())this.goStep(i);}})),
+      stepTitle:["Connect to pigskin","Choose the league","Sync the board","Configure the draft"][S.step],
+      stepBlurb:[
+        "The companion is a client of your pigskin service. Point it at the host you are running — over Tailscale from your phone, that is the laptop's tailnet name.",
+        "Every screen after this is scoped to one league. Scoring, roster shape, rules and bye tallies all re-derive when you switch — you can switch mid-draft from the header.",
+        "One call returns the decorated board: rankings, ADP, projections and the derived signals the fit line reads.",
+        "Set the room up the way it is actually running. These reset with every draft, so the same board serves a practice run and the real thing."][S.step],
+
+      sConnect:S.step===0,sLeague:S.step===1,sBoard:S.step===2,sConfig:S.step===3,
+      healthBtn:S.health==="checking"?"Checking…":S.health==="ok"?"Re-check":"Check /v1/healthz",
+      healthShown:S.health!=="idle",
+      healthColor:S.health==="ok"?tc("good"):"var(--color-neutral-500)",
+      healthBd:S.health==="ok"?"var(--color-accent-800)":"var(--color-neutral-800)",
+      healthBody:S.health==="ok"?'200 · { "status": "ok", "version": "v1" } · 41 ms':"waiting for response…",
+
+      leaguesMeta:S.leaguesState==="ok"?"200 · 2 leagues · season 2026":"loading…",
+      setupLeagues:[["tacos","Tacos & Cerveza","c7e86558 · Yahoo · 12 teams · predraft · synced 17:36Z","Pass TD 6 · rush yd 1/8 · rec yd 1/15 · bonuses · IDP slot"],
+        ["fratasy","Fratasy","9fb2ebd6 · ESPN · 12 teams · predraft · synced 17:36Z","Full PPR · pass TD 4 · 0.1/yd · keeper · no IDP"]].map(l=>{
+        const on=S.league===l[0]&&S.leaguePicked;
+        return {name:l[1],wire:l[2],scoring:l[3],
+          dot:on?"var(--color-accent)":"var(--color-neutral-700)",
+          bd:on?"var(--color-accent-600)":"var(--color-neutral-800)",
+          bg:on?"rgba(145,132,217,.09)":"var(--color-surface)",
+          pickedLabel:on?"selected":"select",
+          pickedColor:on?"var(--color-accent-300)":"var(--color-neutral-600)",
+          on:()=>this.setState({league:l[0],leaguePicked:true,syncState:"idle",syncPct:0,sel:[]})};}),
+
+      boardCall:"GET /v1/boards/"+S.league+"?format=ppr&include_undrafted=false",
+      syncPct:S.syncPct+"%",
+      syncRows:String(Math.round(S.syncPct/100*85)),
+      syncLabel:S.syncState==="done"?"rows decorated · VOR, tiers and ADP deltas computed":"of 85 rows",
+      syncDone:S.syncState==="done",
+      metaChips:[{t:"scope "+S.league},{t:"season_id 2026"},{t:"week 0"},{t:"format ppr"},{t:"rows 85"}],
+      syncBtn:S.syncState==="running"?"Syncing…":S.syncState==="done"?"Re-sync":"Fetch board",
+      syncBtnBd:S.syncState==="done"?"var(--color-neutral-800)":"var(--color-accent-500)",
+      syncBtnBg:S.syncState==="done"?"transparent":"rgba(145,132,217,.12)",
+      syncBtnFg:S.syncState==="done"?"var(--color-neutral-400)":"var(--color-accent-200)",
+      warnColor:tc("warn"),
+      computeNote:"projected_points still reflects FantasyPros PPR compute. League-scoped scoring lands with #58 — until then Tacos values are indicative, not exact.",
+
+      numTeams:"12",
+      slotChips:[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>{
+        const on=S.mySlot===n;
+        return {n:String(n),bd:on?"var(--color-accent-600)":"var(--color-neutral-800)",
+          bg:on?"rgba(145,132,217,.16)":"transparent",
+          fg:on?"var(--color-accent-200)":"var(--color-neutral-500)",
+          on:()=>this.setState({mySlot:n})};}),
+      clockChips:[[30,"30s"],[60,"60s"],[90,"90s"],[120,"2m"],[0,"Untimed"]].map(c=>{
+        const on=S.clockMax===c[0];
+        return {t:c[1],bd:on?"var(--color-accent-600)":"var(--color-neutral-800)",
+          bg:on?"rgba(145,132,217,.16)":"transparent",
+          fg:on?"var(--color-accent-200)":"var(--color-neutral-500)",
+          on:()=>this.setState({clockMax:c[0],timer:c[0]})};}),
+      slotN:String(S.mySlot),
+      slotRule:[
+        "Take your clear overall No. 1, then treat 24 and 25 as a single turn — 22 picks pass before you choose again.",
+        "Take from the elite tier rather than forcing a position, then draft 23 and 26 as a coordinated pair.",
+        "Take the last player in your highest overall tier, then stay flexible for whichever of RB or WR is undervalued at the turn.",
+        "Favour the best cornerstone available, and spend 21 before the Round 2 tier break rather than betting he returns at 28.",
+        "Best player available — but when two are close, take the one whose position thins before pick 20.",
+        "Central slot: stay balanced and avoid committing to a predetermined RB-RB or WR-WR start.",
+        "Let the first six picks show which position is sliding, then take the value rather than chasing the room's run.",
+        "Take the last player of a premium first-round tier — your early second-round pick pays back the late first.",
+        "Plan picks 9 and 16 together and leave Round 2 with two foundational RB/WR rather than reaching for balance.",
+        "Short wait: take the scarcer player first and the deeper position second.",
+        "Name the four players you would accept at 11 and 14, then take the one least likely to survive.",
+        "Draft in pairs — take two players from tiers that will not survive the 22-pick wait."][S.mySlot-1],
+      slotRuleLeague:S.league==="tacos"
+        ?"Tacos scoring: workload RBs and rushing QBs gain from the yardage and explosive-play bonuses, while target-volume WRs take the rec-yard haircut — weight the pair that way."
+        :"Full PPR: reception volume holds its value, so pairing a target-earner with the cornerstone is the safe read.",
+      slotNote:"Your picks: "+S.mySlot+" · "+(25-S.mySlot)+" · "+(24+S.mySlot)+" · "+(49-S.mySlot)+" · "+(48+S.mySlot)+" …",
+      rosterChips:cfg.slots.map(x=>({t:x})).concat([{t:"BN 6"},{t:"IR 1"}]),
+
+      stepBack:()=>{if(S.step>0)this.goStep(S.step-1);},
+      backColor:S.step>0?"var(--color-neutral-300)":"var(--color-neutral-700)",
+      nextLabel:S.step===3?"Enter draft room":S.step===0?(S.health==="ok"?"Continue":"Check the service first"):S.step===1?(S.leaguePicked?"Continue":"Select a league"):(S.syncState==="done"?"Continue":"Fetch the board first"),
+      nextBd:this.maxStep()>S.step||S.step===3&&this.maxStep()===3?"var(--color-accent-500)":"var(--color-neutral-800)",
+      nextBg:this.maxStep()>S.step||S.step===3&&this.maxStep()===3?"rgba(145,132,217,.14)":"transparent",
+      nextFg:this.maxStep()>S.step||S.step===3&&this.maxStep()===3?"var(--color-accent-200)":"var(--color-neutral-700)",
+      stepNext:()=>{const m=this.maxStep();if(S.step===3){if(m===3)this.enterDraft();return;}if(m>S.step)this.goStep(S.step+1);},
+      checkHealth:()=>this.checkHealth(),startSync:()=>this.startSync(),
+
+      toast:S.toast,hasToast:!!S.toast
+    };
+  }
+}
+</script>
+</body>
+</html>
