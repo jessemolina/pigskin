@@ -1,189 +1,131 @@
 package v1
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"math"
-	"net/http"
-	"strconv"
 	"strings"
 
-	"github.com/gin-gonic/gin"
+	connectrpc "connectrpc.com/connect"
 
 	"github.com/jessemolina/pigskin/internal/biz"
 	filedata "github.com/jessemolina/pigskin/internal/data/file"
 	"github.com/jessemolina/pigskin/internal/domain/league"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
+	pb "github.com/jessemolina/pigskin/pkg/pigskinv1"
+	"github.com/jessemolina/pigskin/pkg/pigskinv1/pigskinv1connect"
 )
 
 // round2 rounds a float to two decimal places at the wire boundary.
 // Biz-layer arithmetic keeps full precision; the JSON response gets
-// clean numbers so IEEE 754 tails like 93.04000000000002 do not leak
-// to consumers. Matches the %.2f format used by admin/board.csv.
+// clean numbers so IEEE 754 tails do not leak to consumers.
 func round2(f float64) float64 {
 	return math.Round(f*100) / 100
 }
 
-// --- Wire types ---
-
-type boardResponse struct {
-	Meta boardMeta   `json:"meta"`
-	Rows []boardRow  `json:"rows"`
+// BoardsHandler implements pigskinv1connect.BoardsServiceHandler over
+// biz.BuildBoard — the same composition path admin/board.csv uses,
+// wrapped in Connect wire types.
+type BoardsHandler struct {
+	pigskinv1connect.UnimplementedBoardsServiceHandler
+	registry  *biz.Registry
+	log       *slog.Logger
+	defSeason int
+	defWeek   int
 }
 
-type boardMeta struct {
-	Scope         string       `json:"scope"`
-	SeasonID      int          `json:"season_id"`
-	Week          int          `json:"week"`
-	Format        string       `json:"format"`
-	Rows          int          `json:"rows"`
-	League        *leagueBrief `json:"league,omitempty"` // populated when scope resolves to a persisted league
+func newBoardsHandler(registry *biz.Registry, log *slog.Logger, defSeason, defWeek int) *BoardsHandler {
+	return &BoardsHandler{registry: registry, log: log, defSeason: defSeason, defWeek: defWeek}
 }
 
-type boardRow struct {
-	PlayerID        string  `json:"player_id"`
-	FullName        string  `json:"full_name"`
-	Position        string  `json:"position"`
-	NFLTeam         string  `json:"nfl_team"`
-	ByeWeek         int     `json:"bye_week,omitempty"`
-	InjuryStatus    string  `json:"injury_status,omitempty"`
-	RankECR         float64 `json:"rank_ecr"`
-	PositionRank    int     `json:"position_rank"`
-	ADP             float64 `json:"adp"`
-	ADPDelta        float64 `json:"adp_delta"`
-	NumericTier     int     `json:"numeric_tier"`
-	ProjectedPoints float64 `json:"projected_points"`
-	VOR             float64 `json:"vor"`
-	TierBreak       bool    `json:"tier_break"`
-	TierBreakPts    float64 `json:"tier_break_pts,omitempty"`
-}
+// GetBoard returns a ranked draft-decision board scoped to the given
+// league. Known scopes (tacos, fratasy) resolve to a persisted League
+// and populate meta.league; other scopes fall through as filename tags.
+func (h *BoardsHandler) GetBoard(
+	ctx context.Context,
+	req *connectrpc.Request[pb.GetBoardRequest],
+) (*connectrpc.Response[pb.GetBoardResponse], error) {
+	scope := req.Msg.Scope
+	if scope == "" {
+		scope = "board"
+	}
 
-// --- Handler ---
+	opts, err := buildBoardOptions(req.Msg, h.defSeason, h.defWeek)
+	if err != nil {
+		return nil, connectrpc.NewError(connectrpc.CodeInvalidArgument, err)
+	}
 
-// NewBoardHandler returns GET /v1/boards/:scope — a JSON draft board
-// under the given scope (tacos, fratasy, or the fallback "board").
-// Mirrors the composition path of admin/board.csv but emits JSON.
-//
-// Query params:
-//
-//	format=ppr|half|std     — FantasyPros scoring format (default ppr)
-//	positions=RB,WR         — comma-separated position filter (default all)
-//	max_rank=N              — cap on rank_ecr (default no cap)
-//	sort=adp|rank|proj|vor  — sort order (default adp)
-//	include_undrafted=true  — include rows with ADP==0 (default false)
-func NewBoardHandler(reg *biz.Registry, log *slog.Logger, defSeason, defWeek int) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		scope := c.Param("scope")
-		if scope == "" {
-			scope = "board"
-		}
-
-		opts, err := parseBoardOpts(c.Request.URL.Query(), defSeason, defWeek)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-			return
-		}
-
-		var leagueBriefP *leagueBrief
-		if isLeagueScope(scope) {
-			lg, err := reg.League.Get(c.Request.Context(), filedata.LeagueIDFor(scope))
-			if err != nil {
-				if errors.Is(err, league.ErrNotFound) {
-					c.JSON(http.StatusNotFound, gin.H{
-						"error": fmt.Sprintf("scope %q: league not synced — run POST /admin/sync/leagues first", scope),
-					})
-					return
-				}
-				log.Error("v1/boards league lookup failed", "scope", scope, "err", err)
-				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-				return
+	var leagueBrief *pb.LeagueBrief
+	if isLeagueScope(scope) {
+		lg, lerr := h.registry.League.Get(ctx, filedata.LeagueIDFor(scope))
+		if lerr != nil {
+			if errors.Is(lerr, league.ErrNotFound) {
+				return nil, connectrpc.NewError(
+					connectrpc.CodeNotFound,
+					fmt.Errorf("scope %q: league not synced — run POST /admin/sync/leagues first", scope),
+				)
 			}
-			opts.LeagueScoping = lg
-			b := toLeagueBrief(lg)
-			leagueBriefP = &b
+			h.log.Error("v1 GetBoard league lookup failed", "scope", scope, "err", lerr)
+			return nil, mapError(lerr)
 		}
-
-		board, err := biz.BuildBoard(c.Request.Context(), reg, opts)
-		if err != nil {
-			log.Error("v1/boards build failed", "scope", scope, "err", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
-
-		rows := make([]boardRow, 0, len(board))
-		for _, v := range board {
-			rows = append(rows, toBoardRow(v))
-		}
-
-		logAttrs := []any{"scope", scope, "rows", len(rows), "format", string(opts.ScoringFormat)}
-		if leagueBriefP != nil {
-			logAttrs = append(logAttrs, "league", leagueBriefP.Name)
-		}
-		log.Info("v1/boards served", logAttrs...)
-
-		c.JSON(http.StatusOK, boardResponse{
-			Meta: boardMeta{
-				Scope:    scope,
-				SeasonID: opts.SeasonID,
-				Week:     opts.Week,
-				Format:   string(opts.ScoringFormat),
-				Rows:     len(rows),
-				League:   leagueBriefP,
-			},
-			Rows: rows,
-		})
+		opts.LeagueScoping = lg
+		leagueBrief = toLeagueBrief(lg)
 	}
+
+	board, err := biz.BuildBoard(ctx, h.registry, opts)
+	if err != nil {
+		h.log.Error("v1 GetBoard build failed", "scope", scope, "err", err)
+		return nil, mapError(err)
+	}
+
+	rows := make([]*pb.BoardRow, 0, len(board))
+	for _, v := range board {
+		rows = append(rows, toBoardRow(v))
+	}
+
+	logAttrs := []any{"scope", scope, "rows", len(rows), "format", string(opts.ScoringFormat)}
+	if leagueBrief != nil {
+		logAttrs = append(logAttrs, "league", leagueBrief.Name)
+	}
+	h.log.Info("v1 GetBoard served", logAttrs...)
+
+	return connectrpc.NewResponse(&pb.GetBoardResponse{
+		Meta: &pb.BoardMeta{
+			Scope:    scope,
+			SeasonId: int32(opts.SeasonID),
+			Week:     int32(opts.Week),
+			Format:   toScoringFormat(string(opts.ScoringFormat)),
+			Rows:     int32(len(rows)),
+			League:   leagueBrief,
+		},
+		Rows: rows,
+	}), nil
 }
 
-// --- Helpers ---
-
-func parseBoardOpts(q map[string][]string, defSeason, defWeek int) (biz.BoardOptions, error) {
-	get := func(k string) string {
-		if v, ok := q[k]; ok && len(v) > 0 {
-			return v[0]
-		}
-		return ""
-	}
-
-	format := strings.ToLower(get("format"))
+// buildBoardOptions translates the wire request into biz.BoardOptions.
+// Defaults propagate from operator config; the wire's zero-valued enums
+// mean "default", not "invalid".
+func buildBoardOptions(msg *pb.GetBoardRequest, defSeason, defWeek int) (biz.BoardOptions, error) {
+	format := fromScoringFormat(msg.Format)
 	if format == "" {
 		format = "ppr"
 	}
 
-	var positions []player.Position
-	if raw := get("positions"); raw != "" {
-		for s := range strings.SplitSeq(raw, ",") {
-			p := strings.ToUpper(strings.TrimSpace(s))
-			if p == "" {
-				continue
-			}
-			positions = append(positions, player.Position(p))
+	positions := make([]player.Position, 0, len(msg.Positions))
+	for _, p := range msg.Positions {
+		trimmed := strings.ToUpper(strings.TrimSpace(p))
+		if trimmed == "" {
+			continue
 		}
+		positions = append(positions, player.Position(trimmed))
 	}
 
-	var maxRank float64
-	if v := get("max_rank"); v != "" {
-		f, err := strconv.ParseFloat(v, 64)
-		if err != nil {
-			return biz.BoardOptions{}, fmt.Errorf("max_rank: %w", err)
-		}
-		maxRank = f
-	}
-
-	sortFn := biz.SortedByADP
-	switch strings.ToLower(get("sort")) {
-	case "", "adp":
-		sortFn = biz.SortedByADP
-	case "rank", "ecr", "rank_ecr":
-		sortFn = biz.SortedByRankECR
-	case "proj", "projected", "projected_points":
-		sortFn = biz.SortedByProjectedPoints
-	case "vor":
-		sortFn = biz.SortedByVOR
-	default:
-		return biz.BoardOptions{}, fmt.Errorf("sort: unknown value %q", get("sort"))
+	sortFn, err := fromSort(msg.Sort)
+	if err != nil {
+		return biz.BoardOptions{}, err
 	}
 
 	return biz.BoardOptions{
@@ -191,43 +133,88 @@ func parseBoardOpts(q map[string][]string, defSeason, defWeek int) (biz.BoardOpt
 		Week:             defWeek,
 		ScoringFormat:    playerweekview.ScoringFormat(format),
 		Positions:        positions,
-		MaxRankECR:       maxRank,
+		MaxRankECR:       msg.MaxRank,
 		Roster:           biz.FratasyRoster(),
 		Sort:             sortFn,
-		IncludeUndrafted: get("include_undrafted") == "true",
+		IncludeUndrafted: msg.IncludeUndrafted,
 	}, nil
 }
 
-func toBoardRow(v *biz.AnnotatedView) boardRow {
-	row := boardRow{
+func toBoardRow(v *biz.AnnotatedView) *pb.BoardRow {
+	row := &pb.BoardRow{
 		FullName:        v.Player.FullName,
 		Position:        string(v.Player.Position),
-		NFLTeam:         string(v.Player.NFLTeam),
-		ByeWeek:         v.Player.ByeWeek,
+		NflTeam:         string(v.Player.NFLTeam),
+		ByeWeek:         int32(v.Player.ByeWeek),
 		InjuryStatus:    string(v.Player.InjuryStatus),
-		RankECR:         round2(v.View.RankECR),
-		PositionRank:    v.View.PositionRank,
-		ADP:             round2(v.View.ADP),
-		ADPDelta:        round2(v.ADPDelta),
-		NumericTier:     v.View.NumericTier,
+		RankEcr:         round2(v.View.RankECR),
+		PositionRank:    int32(v.View.PositionRank),
+		Adp:             round2(v.View.ADP),
+		AdpDelta:        round2(v.ADPDelta),
+		NumericTier:     int32(v.View.NumericTier),
 		ProjectedPoints: round2(v.View.ProjectedPoints),
-		VOR:             round2(v.VOR),
+		Vor:             round2(v.VOR),
 		TierBreak:       v.TierBreak,
 		TierBreakPts:    round2(v.TierBreakPts),
 	}
 	if v.Player != nil {
-		row.PlayerID = v.View.PlayerID.String()
+		row.PlayerId = v.View.PlayerID.String()
 	}
 	return row
 }
 
-// isLeagueScope mirrors admin.isLeagueScope — kept private per package
-// to avoid a cross-package coupling for a two-item allow-list.
+// isLeagueScope reports whether the given scope maps to a known
+// file-authored league. Kept as a tiny allow-list rather than a
+// filesystem scan so unknown values don't accidentally reach the
+// database — the handler stays deterministic.
 func isLeagueScope(s string) bool {
 	switch strings.ToLower(s) {
 	case "tacos", "fratasy":
 		return true
 	default:
 		return false
+	}
+}
+
+// --- Enum translators ---
+
+func toScoringFormat(s string) pb.ScoringFormat {
+	switch strings.ToLower(s) {
+	case "ppr":
+		return pb.ScoringFormat_SCORING_FORMAT_PPR
+	case "half":
+		return pb.ScoringFormat_SCORING_FORMAT_HALF
+	case "std", "standard":
+		return pb.ScoringFormat_SCORING_FORMAT_STANDARD
+	default:
+		return pb.ScoringFormat_SCORING_FORMAT_UNSPECIFIED
+	}
+}
+
+func fromScoringFormat(f pb.ScoringFormat) string {
+	switch f {
+	case pb.ScoringFormat_SCORING_FORMAT_PPR:
+		return "ppr"
+	case pb.ScoringFormat_SCORING_FORMAT_HALF:
+		return "half"
+	case pb.ScoringFormat_SCORING_FORMAT_STANDARD:
+		return "std"
+	default:
+		return ""
+	}
+}
+
+func fromSort(s pb.Sort) (biz.SortFunc, error) {
+	switch s {
+	case pb.Sort_SORT_UNSPECIFIED, pb.Sort_SORT_ADP:
+		return biz.SortedByADP, nil
+	case pb.Sort_SORT_RANK_ECR:
+		return biz.SortedByRankECR, nil
+	case pb.Sort_SORT_PROJECTED_POINTS:
+		return biz.SortedByProjectedPoints, nil
+	case pb.Sort_SORT_VOR:
+		return biz.SortedByVOR, nil
+	default:
+		return nil, fmt.Errorf("sort: unknown value %v", s)
 	}
 }
