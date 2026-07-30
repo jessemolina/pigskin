@@ -46,24 +46,32 @@ const (
 	GradeWeak         Grade = "Weak"
 )
 
-// Ordinal returns the numeric encoding of a Grade — 4 for Elite down to
-// 0 for Weak. Unknown or zero-valued Grades return -1 so callers can
-// distinguish "not populated" from "explicitly Weak". Ordinal is a
-// computed view; the raw string on [PlayerWeekView] stays authoritative.
-func (g Grade) Ordinal() int {
+// Ordinal returns the numeric encoding of a Grade on a signed centered
+// scale, with 0 = Average (neutral / replacement-level environment),
+// positive = advantage for the team's own offensive players, negative
+// = drag: +2=Elite, +1=Above Average, 0=Average, -1=Below Average,
+// -2=Weak. The second return value reports whether the Grade was
+// recognized; the zero-valued Grade ("") returns (0, false) so
+// "not populated" is distinguishable from a real Average grade.
+//
+// Signed centering makes composite arithmetic meaningful — sums and
+// means of grades read as "net advantage/drag" rather than "sum of
+// unrelated ranks." Ordinal is a computed view; the raw Grade string
+// on [PlayerWeekView] stays authoritative.
+func (g Grade) Ordinal() (int, bool) {
 	switch g {
 	case GradeElite:
-		return 4
+		return 2, true
 	case GradeAboveAverage:
-		return 3
+		return 1, true
 	case GradeAverage:
-		return 2
+		return 0, true
 	case GradeBelowAverage:
-		return 1
+		return -1, true
 	case GradeWeak:
-		return 0
+		return -2, true
 	default:
-		return -1
+		return 0, false
 	}
 }
 
