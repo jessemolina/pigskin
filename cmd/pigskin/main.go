@@ -16,8 +16,10 @@ import (
 	"time"
 
 	"github.com/jessemolina/pigskin/internal/api/admin"
+	apiv1 "github.com/jessemolina/pigskin/internal/api/v1"
 	"github.com/jessemolina/pigskin/internal/biz"
 	fpdata "github.com/jessemolina/pigskin/internal/data/fantasypros"
+	filedata "github.com/jessemolina/pigskin/internal/data/file"
 	postgresdata "github.com/jessemolina/pigskin/internal/data/postgres"
 	"github.com/jessemolina/pigskin/internal/domain/draft"
 	"github.com/jessemolina/pigskin/internal/domain/league"
@@ -94,6 +96,12 @@ type Config struct {
 		// on every request. Set via PIGSKIN_FANTASYPROS_API_KEY.
 		APIKey  string `config:"required,mask"`
 		BaseURL string `config:"default:https://api.fantasypros.com/public/v2/json/nfl"`
+	}
+	Files struct {
+		// ScoringDir is the directory scanned by the file-backed
+		// league Upstream (internal/data/file) for scoring configs.
+		// One YAML per league. See configs/scoring/{tacos,fratasy}.yaml.
+		ScoringDir string `config:"default:configs/scoring"`
 	}
 	Sync struct {
 		// Season is the NFL season pigskin syncs from FantasyPros.
@@ -221,14 +229,24 @@ func main() {
 	fpPlayerUp := fpdata.NewPlayerReader(fpClient, fpResolver, conf.Sync.Season, fpFormat)
 	fpViewUp := fpdata.NewPlayerWeekViewReader(fpClient, fpResolver, conf.Sync.Season, fpFormat)
 
-	// Biz SyncService — orchestrates fetch → merge → save. Phase 4e/f.
-	syncSvc := biz.NewSyncService(registry, fpPlayerUp, fpViewUp)
+	// File-backed League Upstream — seed scoring/roster configs from
+	// configs/scoring/*.yaml. When Yahoo access is unblocked (ADR-008)
+	// wire a second Upstream here; SyncService merges via ADR-007 §5.
+	fileLeagueUp := filedata.NewLeagueUpstream(conf.Files.ScoringDir)
 
-	// REST server exposes POST /admin/sync — the sole trigger per ADR-004.
+	// Biz SyncService — orchestrates fetch → merge → save. Phase 4e/f.
+	syncSvc := biz.NewSyncService(registry, fileLeagueUp, fpPlayerUp, fpViewUp)
+
+	// REST server exposes two service groups:
+	//   - /admin — operator triggers (POST /admin/sync*, GET /admin/board.csv)
+	//   - /v1    — public read-side JSON API (versioned per the v1 API split plan)
+	// Admin is unversioned by design (operator-only, breaking changes fine);
+	// v1 is the stable consumer contract.
 	restServer := webrest.NewServer(log).
 		WithName("rest").
 		WithPort(conf.REST.Port).
-		Register(admin.NewService(syncSvc, registry, log, conf.Sync.Season, conf.Sync.Week))
+		Register(admin.NewService(syncSvc, registry, log, conf.Sync.Season, conf.Sync.Week)).
+		Register(apiv1.NewService(registry, log, conf.Sync.Season, conf.Sync.Week))
 
 	// Closers run in reverse registration order during shutdown. pg closes
 	// before the telemetry provider so DB spans can still be flushed while

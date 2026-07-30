@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jessemolina/pigskin/internal/domain/league"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
 )
@@ -19,35 +20,44 @@ import (
 // store. Biz never asks a source for a specific canonical UUID.
 type SyncService struct {
 	registry *Registry
+	leagueUp league.Upstream
 	playerUp player.Upstream
 	viewUp   playerweekview.Upstream
 }
 
 // NewSyncService constructs a SyncService against the given Registry
-// and source Upstreams. In v0.1.0 both Upstreams come from
-// internal/data/fantasypros/.
-func NewSyncService(r *Registry, playerUp player.Upstream, viewUp playerweekview.Upstream) *SyncService {
-	return &SyncService{registry: r, playerUp: playerUp, viewUp: viewUp}
+// and source Upstreams. In v0.1.0 leagueUp is the file adapter and
+// playerUp/viewUp come from internal/data/fantasypros/. leagueUp may
+// be nil; SyncLeagues becomes a no-op in that mode.
+func NewSyncService(r *Registry, leagueUp league.Upstream, playerUp player.Upstream, viewUp playerweekview.Upstream) *SyncService {
+	return &SyncService{registry: r, leagueUp: leagueUp, playerUp: playerUp, viewUp: viewUp}
 }
 
 // SyncResult reports the counts and duration of a SyncAll pass. Emitted
 // to the operator via the /admin/sync endpoint and to structured logs.
 type SyncResult struct {
+	Leagues         int           `json:"leagues"`
 	Players         int           `json:"players"`
 	PlayerWeekViews int           `json:"player_week_views"`
 	Duration        time.Duration `json:"duration_ns"`
 }
 
-// SyncAll runs the whole cross-league ingest — Player identity first
-// (identity + cross-source-alias bootstrap via the FantasyPros adapter),
-// then PlayerWeekView (numeric rankings + projections). Season and
-// scoring format are fixed at Upstream construction; the sync operates
-// against whatever the Upstreams were built for.
+// SyncAll runs the whole cross-league ingest in dependency order:
+// Leagues (scoring/roster config) first, then Player identity, then
+// PlayerWeekView. Season and scoring format are fixed at Upstream
+// construction; the sync operates against whatever the Upstreams were
+// built for.
 func (s *SyncService) SyncAll(ctx context.Context, seasonID, week int) (SyncResult, error) {
 	start := time.Now()
 	r := SyncResult{}
 
-	n, err := s.SyncPlayer(ctx)
+	n, err := s.SyncLeagues(ctx, seasonID)
+	if err != nil {
+		return r, fmt.Errorf("sync leagues: %w", err)
+	}
+	r.Leagues = n
+
+	n, err = s.SyncPlayer(ctx)
 	if err != nil {
 		return r, fmt.Errorf("sync players: %w", err)
 	}
@@ -61,6 +71,31 @@ func (s *SyncService) SyncAll(ctx context.Context, seasonID, week int) (SyncResu
 
 	r.Duration = time.Since(start)
 	return r, nil
+}
+
+// SyncLeagues walks the League Upstream for the given season and
+// persists the returned aggregates through the canonical League
+// Service. Nil Upstream returns (0, nil) so a v0.1.0 deployment
+// without a wired file adapter still works.
+//
+// Single-source in v0.1.0 — merge is degenerate. When a second
+// source lands (Yahoo per ADR-008), fold in MergePriority alongside
+// the PlayerWeekView pattern.
+func (s *SyncService) SyncLeagues(ctx context.Context, seasonID int) (int, error) {
+	if s.leagueUp == nil {
+		return 0, nil
+	}
+	leagues, err := s.leagueUp.List(ctx, seasonID)
+	if err != nil {
+		return 0, fmt.Errorf("upstream list: %w", err)
+	}
+	if len(leagues) == 0 {
+		return 0, nil
+	}
+	if err := s.registry.League.SaveBatch(ctx, leagues); err != nil {
+		return 0, fmt.Errorf("save batch: %w", err)
+	}
+	return len(leagues), nil
 }
 
 // SyncPlayer walks the FantasyPros Player Upstream, receives partial

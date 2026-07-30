@@ -50,11 +50,13 @@ func (h *syncHandler) handle(c *gin.Context) {
 	if err != nil {
 		h.log.Error("admin/sync failed",
 			"season", req.Season, "week", req.Week,
+			"leagues", res.Leagues,
 			"players", res.Players, "player_week_views", res.PlayerWeekViews,
 			"err", err.Error(),
 		)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error":              err.Error(),
+			"partial_leagues":    res.Leagues,
 			"partial_players":    res.Players,
 			"partial_week_views": res.PlayerWeekViews,
 		})
@@ -63,14 +65,55 @@ func (h *syncHandler) handle(c *gin.Context) {
 
 	h.log.Info("admin/sync complete",
 		"season", req.Season, "week", req.Week,
+		"leagues", res.Leagues,
 		"players", res.Players, "player_week_views", res.PlayerWeekViews,
 		"duration_ms", res.Duration.Milliseconds(),
 	)
 	c.JSON(http.StatusOK, gin.H{
 		"season":            req.Season,
 		"week":              req.Week,
+		"leagues":           res.Leagues,
 		"players":           res.Players,
 		"player_week_views": res.PlayerWeekViews,
 		"duration_ms":       res.Duration.Milliseconds(),
+	})
+}
+
+// syncLeaguesHandler wires POST /admin/sync/leagues. Runs the
+// League Upstream → canonical store pass in isolation — useful when
+// iterating on configs/scoring/*.yaml without paying the full
+// FantasyPros sync cost.
+type syncLeaguesHandler struct {
+	svc       *biz.SyncService
+	log       *slog.Logger
+	defSeason int
+}
+
+// NewSyncLeaguesHandler returns a Gin handler for POST /admin/sync/leagues.
+func NewSyncLeaguesHandler(svc *biz.SyncService, log *slog.Logger, defSeason int) gin.HandlerFunc {
+	h := &syncLeaguesHandler{svc: svc, log: log, defSeason: defSeason}
+	return h.handle
+}
+
+func (h *syncLeaguesHandler) handle(c *gin.Context) {
+	var req syncRequest
+	_ = c.ShouldBindJSON(&req)
+	if req.Season == 0 {
+		req.Season = h.defSeason
+	}
+
+	h.log.Info("admin/sync/leagues starting", "season", req.Season)
+
+	n, err := h.svc.SyncLeagues(c.Request.Context(), req.Season)
+	if err != nil {
+		h.log.Error("admin/sync/leagues failed", "season", req.Season, "err", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	h.log.Info("admin/sync/leagues complete", "season", req.Season, "leagues", n)
+	c.JSON(http.StatusOK, gin.H{
+		"season":  req.Season,
+		"leagues": n,
 	})
 }

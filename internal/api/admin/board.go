@@ -1,7 +1,9 @@
 package admin
 
 import (
+	"context"
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -13,6 +15,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/jessemolina/pigskin/internal/biz"
+	filedata "github.com/jessemolina/pigskin/internal/data/file"
+	"github.com/jessemolina/pigskin/internal/domain/league"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
 )
@@ -42,6 +46,21 @@ func (h *boardHandler) handle(c *gin.Context) {
 		return
 	}
 
+	// Resolve a file-authored league scope (?scope=tacos|fratasy) to
+	// the persisted League. Unknown scopes fall through as plain
+	// filename tags — /admin/board.csv?scope=whatever still works,
+	// just without league-aware compute.
+	scope := c.Request.URL.Query().Get("scope")
+	if lg, err := h.resolveScopeLeague(c.Request.Context(), scope); err != nil {
+		h.log.Error("admin/board scope resolve failed",
+			"scope", scope, "err", err,
+		)
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	} else if lg != nil {
+		opts.LeagueScoping = lg
+	}
+
 	board, err := biz.BuildBoard(c.Request.Context(), h.reg, opts)
 	if err != nil {
 		h.log.Error("admin/board build failed", "err", err)
@@ -56,13 +75,52 @@ func (h *boardHandler) handle(c *gin.Context) {
 		h.log.Error("admin/board csv write failed", "err", err)
 		return
 	}
-	h.log.Info("admin/board served",
+
+	logAttrs := []any{
 		"rows", len(board),
 		"format", string(opts.ScoringFormat),
 		"positions", opts.Positions,
 		"max_rank", opts.MaxRankECR,
 		"include_undrafted", opts.IncludeUndrafted,
-	)
+	}
+	if opts.LeagueScoping != nil {
+		logAttrs = append(logAttrs, "league", opts.LeagueScoping.Name)
+	}
+	h.log.Info("admin/board served", logAttrs...)
+}
+
+// resolveScopeLeague treats the ?scope= param as a file-source league
+// key (tacos, fratasy, ...) and looks up the persisted League by its
+// deterministic UUID. Non-league scopes return (nil, nil) so the
+// handler falls through to a plain (Fratasy-default) render. Missing
+// leagues (never synced) return an error so the operator learns to
+// run /admin/sync/leagues first rather than getting silent defaults.
+func (h *boardHandler) resolveScopeLeague(ctx context.Context, scope string) (*league.League, error) {
+	if !isLeagueScope(scope) {
+		return nil, nil
+	}
+	id := filedata.LeagueIDFor(scope)
+	lg, err := h.reg.League.Get(ctx, id)
+	if err != nil {
+		if errors.Is(err, league.ErrNotFound) {
+			return nil, fmt.Errorf("scope %q: league not synced — run POST /admin/sync/leagues first", scope)
+		}
+		return nil, fmt.Errorf("scope %q: %w", scope, err)
+	}
+	return lg, nil
+}
+
+// isLeagueScope reports whether the given scope maps to a known
+// file-authored league. Kept as a tiny allow-list rather than a
+// filesystem scan so unknown values don't accidentally reach the
+// database — the handler stays deterministic.
+func isLeagueScope(s string) bool {
+	switch strings.ToLower(s) {
+	case "tacos", "fratasy":
+		return true
+	default:
+		return false
+	}
 }
 
 // parseBoardQuery translates URL query params into BoardOptions and a

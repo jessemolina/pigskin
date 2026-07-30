@@ -3,7 +3,18 @@
 // they are intended to be reachable only from the operator's local
 // network (no public exposure).
 //
-// The single v0.1.0 route is `POST /admin/sync`. It invokes
-// [biz.SyncService.SyncAll] and returns a JSON body with the ingest
-// counts and duration.
+// Admin is unversioned by design: the operator owns every call, so
+// breaking changes are cheap. Consumer-facing read endpoints live
+// under [internal/api/v1] — that surface carries the versioning
+// contract.
+//
+// Routes:
+//
+//   - POST /admin/sync           — invokes [biz.SyncService.SyncAll]
+//     (leagues + players + player-week views); returns per-aggregate
+//     counts and duration.
+//   - POST /admin/sync/leagues   — invokes [biz.SyncService.SyncLeagues]
+//     in isolation; fast path for iterating on configs/scoring/*.yaml
+//     without paying the FantasyPros sync cost.
+//   - GET  /admin/board.csv      — printable draftprep board.
 package admin

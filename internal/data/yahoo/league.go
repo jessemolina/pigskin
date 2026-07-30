@@ -96,21 +96,24 @@ func translateDraftStatus(s string) league.DraftStatus {
 	}
 }
 
+// translateSettings converts Yahoo's league settings into the domain
+// shape. Roster translates 1:1. Scoring is deliberately left empty —
+// mapping Yahoo's stat_modifiers (opaque stat IDs like 4 = passing
+// yards, 5 = pass TDs, ...) into league.ScoringSettings' structured
+// fields requires a Yahoo-side stat-ID catalog that is not yet
+// codified. When ADR-008 unblocks Yahoo access, extend this function
+// with the stat-ID → field mapping. Until then, Yahoo-synced leagues
+// carry roster only, and biz callers see zero scoring points.
 func translateSettings(s *wire.LeagueSettings) league.LeagueSettings {
 	if s == nil {
 		return league.LeagueSettings{}
-	}
-	modifiers := make(map[int]float64, len(s.StatModifiers))
-	for _, m := range s.StatModifiers {
-		modifiers[m.StatID] = m.Value
 	}
 	positions := make(map[string]int, len(s.RosterPositions))
 	for _, rp := range s.RosterPositions {
 		positions[rp.Position] = rp.Count
 	}
 	return league.LeagueSettings{
-		Scoring: league.ScoringSettings{StatModifiers: modifiers},
-		Roster:  league.RosterConfig{Positions: positions},
+		Roster: league.RosterConfig{Positions: positions},
 	}
 }
 

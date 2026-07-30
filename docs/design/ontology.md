@@ -343,7 +343,7 @@ LeagueSettings
 - 1:1 with League; no independent identity
 - Loaded through League
 - Complex/irregular shape stored as JSONB (hybrid schema per ADR-007: hot columns normalized, irregular config as JSONB)
-- **ADR-010 note**: `ScoringSettings` shape needs to be expressive enough to encode both Yahoo Tacos & Cerveza (with explosive-play bonuses at 40-yd thresholds) AND standard ESPN scoring. The current `map[stat_id]point_value` may need extension to a richer per-rule shape (bonus tables, distance buckets) when the calculate path is exercised. Field-shape decision deferred to that work.
+- **Shape**: source-neutral structured value object — flat fields for per-yard rates, TD values, reception value, PPR modifiers, kicker distance buckets, defense counters; `Bracket` slices for yardage-threshold bonuses (Yahoo 400+ pass, 125+ rush, 145+ rec) and points-allowed tables. Explosive-play (40-yd) bonuses are flat fields per event category. Each source adapter (file YAML, Yahoo, ESPN) translates its native vocabulary into this shape in `internal/data/{source}/league.go`.
 
 ---
 

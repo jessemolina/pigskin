@@ -1,0 +1,78 @@
+version: 1
+league_key: tacos
+name: "Tacos & Cerveza"
+season_id: 2026
+num_teams: 12
+
+provenance:
+  authored_by: jesse
+  source: "Yahoo league settings PDF, 2026 season"
+  verified_at: "2026-07-30"
+
+# Rushing-heavy, explosive-play, high-variance scoring.
+# See .claude/memory/notes/2026-leagues-scoring.md for the full ruleset
+# and strategic implications.
+scoring:
+  passing:
+    per_yard: 0.04              # 1 pt per 25 yd
+    per_td: 6
+    per_int: -2
+    yardage_bonuses:
+      - { threshold: 400, points: 3, mode: select-one }
+    per_40_yard_td: 3           # explosive-play bonus
+
+  rushing:
+    per_yard: 0.125             # 1 pt per 8 yd — 25% RB uplift
+    per_td: 6
+    yardage_bonuses:
+      - { threshold: 125, points: 3, mode: select-one }
+    per_40_yard_td: 3
+    per_40_yard_play: 2
+
+  receiving:
+    per_yard: 0.06666666667     # 1 pt per 15 yd — WR yardage haircut
+    per_td: 6
+    per_reception: 1            # full PPR
+    yardage_bonuses:
+      - { threshold: 145, points: 3, mode: select-one }
+    per_40_yard_td: 3
+    per_40_yard_play: 1
+
+  misc:
+    per_fumble_lost: -2
+    per_two_point_conversion: 2
+
+  # Yahoo's per-distance FG scoring simplified to pigskin's three buckets.
+  # Refine when the domain expands the kicker distance grid.
+  kicking:
+    per_xp: 1
+    per_fg_0_39: 3
+    per_fg_40_49: 4
+    per_fg_50_plus: 5
+
+  defense:
+    per_sack: 1
+    per_int: 2
+    per_fum_rec: 2
+    per_defensive_td: 6
+    per_safety: 2
+    points_allowed:
+      - { threshold: 0, points: 18 }
+      - { threshold: 1, points: 15 }
+      - { threshold: 7, points: 10 }
+      - { threshold: 14, points: 6 }
+      - { threshold: 21, points: 4 }
+      - { threshold: 28, points: 3 }
+      - { threshold: 35, points: 2 }
+
+roster:
+  QB: 1
+  RB: 2
+  WR: 2
+  TE: 1
+  FLEX: 1
+  K: 1
+  DEF: 1
+  IDP: 1
+  BN: 6
+  IR: 1

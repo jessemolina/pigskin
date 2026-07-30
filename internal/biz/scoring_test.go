@@ -5,6 +5,7 @@ import (
 
 	"github.com/mentaurolabs/go-check"
 
+	"github.com/jessemolina/pigskin/internal/domain/league"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekstat"
 )
 
@@ -12,12 +13,102 @@ import (
 // covers the divided-yardage rates (1/8, 1/15, etc.).
 const scoreEpsilon = 0.001
 
+// tacosScoringForTest is the "Tacos & Cerveza" ScoringSettings assembled
+// inline to keep the compute-path test hermetic. Production loads the
+// same values from configs/scoring/tacos.yaml via internal/data/file/.
+func tacosScoringForTest() *league.ScoringSettings {
+	return &league.ScoringSettings{
+		PointsPerPassYard: 1.0 / 25.0,
+		PointsPerPassTD:   6.0,
+		PointsPerInt:      -2.0,
+		PointsPerPassBonus: []league.Bracket{
+			{Threshold: 400, Points: 3.0},
+		},
+
+		PointsPerRushYard: 1.0 / 8.0,
+		PointsPerRushTD:   6.0,
+		PointsPerRushBonus: []league.Bracket{
+			{Threshold: 125, Points: 3.0},
+		},
+
+		PointsPerRecYard:   1.0 / 15.0,
+		PointsPerRecTD:     6.0,
+		PointsPerReception: 1.0,
+		PointsPerRecBonus: []league.Bracket{
+			{Threshold: 145, Points: 3.0},
+		},
+
+		PointsPerFumbleLost:         -2.0,
+		PointsPerTwoPointConversion: 2.0,
+
+		PointsPerXP:           1.0,
+		PointsPerFGMade0to39:  3.0,
+		PointsPerFGMade40to49: 4.0,
+		PointsPerFGMade50Plus: 5.0,
+
+		PointsPerSack:        1.0,
+		PointsPerDefInt:      2.0,
+		PointsPerFumRec:      2.0,
+		PointsPerDefensiveTD: 6.0,
+		PointsPerSafety:      2.0,
+		PointsAllowedBrackets: []league.Bracket{
+			{Threshold: 0, Points: 18.0},
+			{Threshold: 1, Points: 15.0},
+			{Threshold: 7, Points: 10.0},
+			{Threshold: 14, Points: 6.0},
+			{Threshold: 21, Points: 4.0},
+			{Threshold: 28, Points: 3.0},
+			{Threshold: 35, Points: 2.0},
+		},
+	}
+}
+
+// fratasyScoringForTest is the "Fratasy" ESPN ScoringSettings. Kept
+// inline for the compute-path test; production loads from
+// configs/scoring/fratasy.yaml.
+func fratasyScoringForTest() *league.ScoringSettings {
+	return &league.ScoringSettings{
+		PointsPerPassYard: 0.04,
+		PointsPerPassTD:   4.0,
+		PointsPerInt:      -2.0,
+
+		PointsPerRushYard: 0.1,
+		PointsPerRushTD:   6.0,
+
+		PointsPerRecYard:   0.1,
+		PointsPerRecTD:     6.0,
+		PointsPerReception: 1.0,
+
+		PointsPerFumbleLost:         -2.0,
+		PointsPerTwoPointConversion: 2.0,
+
+		PointsPerXP:           1.0,
+		PointsPerFGMade0to39:  3.0,
+		PointsPerFGMade40to49: 4.0,
+		PointsPerFGMade50Plus: 5.0,
+
+		PointsPerSack:        1.0,
+		PointsPerDefInt:      2.0,
+		PointsPerFumRec:      2.0,
+		PointsPerDefensiveTD: 6.0,
+		PointsPerSafety:      2.0,
+		PointsAllowedBrackets: []league.Bracket{
+			{Threshold: 0, Points: 10.0},
+			{Threshold: 1, Points: 7.0},
+			{Threshold: 7, Points: 4.0},
+			{Threshold: 14, Points: 1.0},
+			{Threshold: 28, Points: -1.0},
+			{Threshold: 35, Points: -4.0},
+		},
+	}
+}
+
 func TestComputeFantasyPoints_TacosAndCerveza(t *testing.T) {
-	rules := TacosAndCervezaRules()
+	scoring := tacosScoringForTest()
 
 	table := check.NewTable(
 		check.WithPureFunc[*playerweekstat.PlayerWeekStat, float64](func(stat *playerweekstat.PlayerWeekStat) float64 {
-			return ComputeFantasyPoints(stat, rules)
+			return ComputeFantasyPoints(stat, scoring)
 		}),
 		check.WithEvaluator[*playerweekstat.PlayerWeekStat, float64](check.ApproximateEpsilon(scoreEpsilon)),
 	)
@@ -68,11 +159,11 @@ func TestComputeFantasyPoints_TacosAndCerveza(t *testing.T) {
 }
 
 func TestComputeFantasyPoints_Fratasy(t *testing.T) {
-	rules := FratasyRules()
+	scoring := fratasyScoringForTest()
 
 	table := check.NewTable(
 		check.WithPureFunc[*playerweekstat.PlayerWeekStat, float64](func(stat *playerweekstat.PlayerWeekStat) float64 {
-			return ComputeFantasyPoints(stat, rules)
+			return ComputeFantasyPoints(stat, scoring)
 		}),
 		check.WithEvaluator[*playerweekstat.PlayerWeekStat, float64](check.ApproximateEpsilon(scoreEpsilon)),
 	)
@@ -101,24 +192,24 @@ func TestComputeFantasyPoints_Fratasy(t *testing.T) {
 }
 
 // TestComputeFantasyPoints_NilInputs stays as standard testing — the
-// input structure varies per case (nil stat vs. nil rules), which
+// input structure varies per case (nil stat vs. nil scoring), which
 // doesn't fit go-check's homogeneous-input table shape.
 func TestComputeFantasyPoints_NilInputs(t *testing.T) {
-	rules := FratasyRules()
+	scoring := fratasyScoringForTest()
 	stat := &playerweekstat.PlayerWeekStat{PassYards: 100}
 
-	if got := ComputeFantasyPoints(nil, rules); got != 0 {
+	if got := ComputeFantasyPoints(nil, scoring); got != 0 {
 		t.Errorf("nil stat: got %v, want 0", got)
 	}
 	if got := ComputeFantasyPoints(stat, nil); got != 0 {
-		t.Errorf("nil rules: got %v, want 0", got)
+		t.Errorf("nil scoring: got %v, want 0", got)
 	}
 }
 
 func TestPickBracket(t *testing.T) {
 	// Yahoo-shape points-allowed table — descending point values as the
 	// threshold grows.
-	tbl := []Bracket{
+	tbl := []league.Bracket{
 		{Threshold: 0, Points: 18},
 		{Threshold: 1, Points: 15},
 		{Threshold: 7, Points: 10},

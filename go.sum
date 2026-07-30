@@ -126,8 +126,6 @@ github.com/mentaurolabs/go-data v0.1.0 h1:+oTDX7YW9OvUD/tDcIfPjrI+r9w1QEwqH3hsRC
 github.com/mentaurolabs/go-data v0.1.0/go.mod h1:90IX4R3x1D3TIQlaxlDYvMhSgOnrfZ+OC5MDDoI6io8=
 github.com/mentaurolabs/go-telemetry v0.3.0-alpha.2 h1:vcLr7s2Hqvj7o/tJOBXcmfTt/thopQzSm65cBdmaS4g=
 github.com/mentaurolabs/go-telemetry v0.3.0-alpha.2/go.mod h1:6EKW/vYzncyAtREwoisOq7W0DNlE5TxOEONABgYjrPY=
-github.com/mentaurolabs/go-web v0.4.0-alpha.4 h1:1nRKfDhrg/PJRmX4y70ICcwYwzAzx9BiIsFhLSGwx+k=
-github.com/mentaurolabs/go-web v0.4.0-alpha.4/go.mod h1:45+WY0G3uzunBTI5vTgfGni14o7hLGZGc1wzOjLvCkA=
 github.com/mentaurolabs/go-web v0.4.0-alpha.5 h1:EWrqPNnT1ubmTjNyrwyHdrQ/pXCmCZw5nrgN2UdUbEU=
 github.com/mentaurolabs/go-web v0.4.0-alpha.5/go.mod h1:45+WY0G3uzunBTI5vTgfGni14o7hLGZGc1wzOjLvCkA=
 github.com/moby/docker-image-spec v1.3.1 h1:jMKff3w6PgbfSa69GfNg+zN/XLhfXJGnEx3Nl2EsFP0=
