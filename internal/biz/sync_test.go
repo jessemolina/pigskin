@@ -131,6 +131,7 @@ func registryForTest(ps *stubPlayerReadWriter, vs *stubViewReadWriter, leagueRW 
 		nil, nil,
 		playerweekview.NewService(vs),
 		nil, // playerweekstat — unused
+		nil, // projectedplayerweek — unused
 	)
 }
 
@@ -141,7 +142,7 @@ func TestSyncPlayer_HappyPath(t *testing.T) {
 		{ID: uuid.New(), FullName: "C", Position: player.PositionWR},
 	}}
 	writer := &stubPlayerReadWriter{}
-	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}, nil), nil, up, &fakeViewUpstream{})
+	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}, nil), nil, up, &fakeViewUpstream{}, nil)
 
 	got, err := svc.SyncPlayer(context.Background())
 	if err != nil {
@@ -158,7 +159,7 @@ func TestSyncPlayer_HappyPath(t *testing.T) {
 func TestSyncPlayer_EmptyUpstream(t *testing.T) {
 	up := &fakePlayerUpstream{rows: nil}
 	writer := &stubPlayerReadWriter{}
-	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}, nil), nil, up, &fakeViewUpstream{})
+	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}, nil), nil, up, &fakeViewUpstream{}, nil)
 
 	got, err := svc.SyncPlayer(context.Background())
 	if err != nil {
@@ -172,7 +173,7 @@ func TestSyncPlayer_EmptyUpstream(t *testing.T) {
 func TestSyncPlayer_UpstreamError(t *testing.T) {
 	up := &fakePlayerUpstream{err: errors.New("boom")}
 	writer := &stubPlayerReadWriter{}
-	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}, nil), nil, up, &fakeViewUpstream{})
+	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}, nil), nil, up, &fakeViewUpstream{}, nil)
 
 	_, err := svc.SyncPlayer(context.Background())
 	if err == nil {
@@ -194,7 +195,7 @@ func TestSyncPlayerWeekView_MergeIsDegenerateSingleSource(t *testing.T) {
 		ADP:           1.4,
 	}}}
 	writer := &stubViewReadWriter{}
-	svc := NewSyncService(registryForTest(&stubPlayerReadWriter{}, writer, nil), nil, &fakePlayerUpstream{}, up)
+	svc := NewSyncService(registryForTest(&stubPlayerReadWriter{}, writer, nil), nil, &fakePlayerUpstream{}, up, nil)
 
 	got, err := svc.SyncPlayerWeekView(context.Background(), 2026, 0)
 	if err != nil {
@@ -227,7 +228,7 @@ func TestSyncAll_HappyPath(t *testing.T) {
 	pw := &stubPlayerReadWriter{}
 	vw := &stubViewReadWriter{}
 	lw := &stubLeagueReadWriter{}
-	svc := NewSyncService(registryForTest(pw, vw, lw), leagueUp, playerUp, viewUp)
+	svc := NewSyncService(registryForTest(pw, vw, lw), leagueUp, playerUp, viewUp, nil)
 
 	res, err := svc.SyncAll(context.Background(), 2026, 0)
 	if err != nil {
@@ -252,7 +253,7 @@ func TestSyncLeagues_HappyPath(t *testing.T) {
 	lw := &stubLeagueReadWriter{}
 	svc := NewSyncService(
 		registryForTest(&stubPlayerReadWriter{}, &stubViewReadWriter{}, lw),
-		up, &fakePlayerUpstream{}, &fakeViewUpstream{},
+		up, &fakePlayerUpstream{}, &fakeViewUpstream{}, nil,
 	)
 
 	got, err := svc.SyncLeagues(context.Background(), 2026)
@@ -269,7 +270,7 @@ func TestSyncLeagues_NilUpstream(t *testing.T) {
 	// becomes a no-op rather than a hard failure.
 	svc := NewSyncService(
 		registryForTest(&stubPlayerReadWriter{}, &stubViewReadWriter{}, nil),
-		nil, &fakePlayerUpstream{}, &fakeViewUpstream{},
+		nil, &fakePlayerUpstream{}, &fakeViewUpstream{}, nil,
 	)
 
 	got, err := svc.SyncLeagues(context.Background(), 2026)
@@ -286,7 +287,7 @@ func TestSyncLeagues_UpstreamError(t *testing.T) {
 	lw := &stubLeagueReadWriter{}
 	svc := NewSyncService(
 		registryForTest(&stubPlayerReadWriter{}, &stubViewReadWriter{}, lw),
-		up, &fakePlayerUpstream{}, &fakeViewUpstream{},
+		up, &fakePlayerUpstream{}, &fakeViewUpstream{}, nil,
 	)
 
 	if _, err := svc.SyncLeagues(context.Background(), 2026); err == nil {

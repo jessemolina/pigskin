@@ -311,4 +311,14 @@ message BoardRow {
 
   // Magnitude of the cliff drop; zero when tier_break is false.
   double tier_break_pts = 15;
+
+  // 1-indexed overall rank derived from VOR under the requested league's
+  // scoring rules. Zero when the request had no league scope (rank not
+  // applicable). Companion to `adp`: adp is the market's revealed
+  // behavior; league_rank is pigskin's league-scoped valuation.
+  int32 league_rank = 16;
+
+  // 1-indexed rank within Position under the requested league's scoring
+  // rules. Zero when the request had no league scope.
+  int32 league_position_rank = 17;
 }

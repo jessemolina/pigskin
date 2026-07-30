@@ -51,14 +51,17 @@ func (h *syncHandler) handle(c *gin.Context) {
 		h.log.Error("admin/sync failed",
 			"season", req.Season, "week", req.Week,
 			"leagues", res.Leagues,
-			"players", res.Players, "player_week_views", res.PlayerWeekViews,
+			"players", res.Players,
+			"player_week_views", res.PlayerWeekViews,
+			"projected_player_weeks", res.ProjectedPlayerWeeks,
 			"err", err.Error(),
 		)
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"error":              err.Error(),
-			"partial_leagues":    res.Leagues,
-			"partial_players":    res.Players,
-			"partial_week_views": res.PlayerWeekViews,
+			"error":                      err.Error(),
+			"partial_leagues":            res.Leagues,
+			"partial_players":            res.Players,
+			"partial_week_views":         res.PlayerWeekViews,
+			"partial_projected_weeks":    res.ProjectedPlayerWeeks,
 		})
 		return
 	}
@@ -66,16 +69,19 @@ func (h *syncHandler) handle(c *gin.Context) {
 	h.log.Info("admin/sync complete",
 		"season", req.Season, "week", req.Week,
 		"leagues", res.Leagues,
-		"players", res.Players, "player_week_views", res.PlayerWeekViews,
+		"players", res.Players,
+		"player_week_views", res.PlayerWeekViews,
+		"projected_player_weeks", res.ProjectedPlayerWeeks,
 		"duration_ms", res.Duration.Milliseconds(),
 	)
 	c.JSON(http.StatusOK, gin.H{
-		"season":            req.Season,
-		"week":              req.Week,
-		"leagues":           res.Leagues,
-		"players":           res.Players,
-		"player_week_views": res.PlayerWeekViews,
-		"duration_ms":       res.Duration.Milliseconds(),
+		"season":                 req.Season,
+		"week":                   req.Week,
+		"leagues":                res.Leagues,
+		"players":                res.Players,
+		"player_week_views":      res.PlayerWeekViews,
+		"projected_player_weeks": res.ProjectedPlayerWeeks,
+		"duration_ms":            res.Duration.Milliseconds(),
 	})
 }
 

@@ -27,6 +27,7 @@ import (
 	"github.com/jessemolina/pigskin/internal/domain/playerlisting"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekstat"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
+	"github.com/jessemolina/pigskin/internal/domain/projectedplayerweek"
 	"github.com/jessemolina/pigskin/internal/domain/season"
 	"github.com/jessemolina/pigskin/pkg/fantasypros"
 	"github.com/jessemolina/pigskin/pkg/yahoo"
@@ -192,8 +193,9 @@ func main() {
 		draft.NewService(postgresdata.NewDraftRepository(db, log)),
 		playerweekview.NewService(postgresdata.NewPlayerWeekViewRepository(db, log)),
 		playerweekstat.NewService(postgresdata.NewPlayerWeekStatRepository(db, log)),
+		projectedplayerweek.NewService(postgresdata.NewProjectedPlayerWeekRepository(db, log)),
 	)
-	log.Info("biz registry composed", "aggregates", 7)
+	log.Info("biz registry composed", "aggregates", 8)
 
 	// Yahoo client construction is pure — no I/O. Connect fires during the
 	// go-app startup phase and verifies the token file at conf.Yahoo.TokenPath;
@@ -237,6 +239,7 @@ func main() {
 	fpFormat := fantasypros.ScoringFormat(conf.Sync.Format)
 	fpPlayerUp := fpdata.NewPlayerReader(fpClient, fpResolver, conf.Sync.Season, fpFormat)
 	fpViewUp := fpdata.NewPlayerWeekViewReader(fpClient, fpResolver, conf.Sync.Season, fpFormat)
+	fpProjUp := fpdata.NewProjectedPlayerWeekReader(fpClient, fpResolver, conf.Sync.Season, fpFormat)
 
 	// File-backed League Upstream — seed scoring/roster configs from
 	// configs/scoring/*.yaml. When Yahoo access is unblocked (ADR-008)
@@ -244,7 +247,7 @@ func main() {
 	fileLeagueUp := filedata.NewLeagueUpstream(conf.Files.ScoringDir)
 
 	// Biz SyncService — orchestrates fetch → merge → save. Phase 4e/f.
-	syncSvc := biz.NewSyncService(registry, fileLeagueUp, fpPlayerUp, fpViewUp)
+	syncSvc := biz.NewSyncService(registry, fileLeagueUp, fpPlayerUp, fpViewUp, fpProjUp)
 
 	// Two servers, two ports — operator-only REST admin on 8080,
 	// public read-side ConnectRPC v1 on 8081. Two-server topology

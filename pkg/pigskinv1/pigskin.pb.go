@@ -1518,9 +1518,17 @@ type BoardRow struct {
 	// projected-points cliff.
 	TierBreak bool `protobuf:"varint,14,opt,name=tier_break,json=tierBreak,proto3" json:"tier_break,omitempty"`
 	// Magnitude of the cliff drop; zero when tier_break is false.
-	TierBreakPts  float64 `protobuf:"fixed64,15,opt,name=tier_break_pts,json=tierBreakPts,proto3" json:"tier_break_pts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	TierBreakPts float64 `protobuf:"fixed64,15,opt,name=tier_break_pts,json=tierBreakPts,proto3" json:"tier_break_pts,omitempty"`
+	// 1-indexed overall rank derived from VOR under the requested league's
+	// scoring rules. Zero when the request had no league scope (rank not
+	// applicable). Companion to `adp`: adp is the market's revealed
+	// behavior; league_rank is pigskin's league-scoped valuation.
+	LeagueRank int32 `protobuf:"varint,16,opt,name=league_rank,json=leagueRank,proto3" json:"league_rank,omitempty"`
+	// 1-indexed rank within Position under the requested league's scoring
+	// rules. Zero when the request had no league scope.
+	LeaguePositionRank int32 `protobuf:"varint,17,opt,name=league_position_rank,json=leaguePositionRank,proto3" json:"league_position_rank,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *BoardRow) Reset() {
@@ -1658,6 +1666,20 @@ func (x *BoardRow) GetTierBreakPts() float64 {
 	return 0
 }
 
+func (x *BoardRow) GetLeagueRank() int32 {
+	if x != nil {
+		return x.LeagueRank
+	}
+	return 0
+}
+
+func (x *BoardRow) GetLeaguePositionRank() int32 {
+	if x != nil {
+		return x.LeaguePositionRank
+	}
+	return 0
+}
+
 var File_pigskin_v1_pigskin_proto protoreflect.FileDescriptor
 
 const file_pigskin_v1_pigskin_proto_rawDesc = "" +
@@ -1754,7 +1776,7 @@ const file_pigskin_v1_pigskin_proto_rawDesc = "" +
 	"\x04week\x18\x03 \x01(\x05R\x04week\x121\n" +
 	"\x06format\x18\x04 \x01(\x0e2\x19.pigskin.v1.ScoringFormatR\x06format\x12\x12\n" +
 	"\x04rows\x18\x05 \x01(\x05R\x04rows\x12/\n" +
-	"\x06league\x18\x06 \x01(\v2\x17.pigskin.v1.LeagueBriefR\x06league\"\xcf\x03\n" +
+	"\x06league\x18\x06 \x01(\v2\x17.pigskin.v1.LeagueBriefR\x06league\"\xa2\x04\n" +
 	"\bBoardRow\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1b\n" +
 	"\tfull_name\x18\x02 \x01(\tR\bfullName\x12\x1a\n" +
@@ -1772,7 +1794,10 @@ const file_pigskin_v1_pigskin_proto_rawDesc = "" +
 	"\x03vor\x18\r \x01(\x01R\x03vor\x12\x1d\n" +
 	"\n" +
 	"tier_break\x18\x0e \x01(\bR\ttierBreak\x12$\n" +
-	"\x0etier_break_pts\x18\x0f \x01(\x01R\ftierBreakPts*\x7f\n" +
+	"\x0etier_break_pts\x18\x0f \x01(\x01R\ftierBreakPts\x12\x1f\n" +
+	"\vleague_rank\x18\x10 \x01(\x05R\n" +
+	"leagueRank\x120\n" +
+	"\x14league_position_rank\x18\x11 \x01(\x05R\x12leaguePositionRank*\x7f\n" +
 	"\vDraftStatus\x12\x1c\n" +
 	"\x18DRAFT_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15DRAFT_STATUS_PREDRAFT\x10\x01\x12\x1c\n" +

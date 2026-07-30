@@ -10,6 +10,7 @@ import (
 	"github.com/jessemolina/pigskin/internal/domain/league"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
+	"github.com/jessemolina/pigskin/internal/domain/projectedplayerweek"
 	"github.com/jessemolina/pigskin/pkg/analytics"
 )
 
@@ -26,6 +27,14 @@ type AnnotatedView struct {
 	VOR          float64 // ProjectedPoints - replacement projection at this position
 	TierBreak    bool    // true if a big drop in projected points follows this player in their position
 	TierBreakPts float64 // magnitude of the drop (0 when TierBreak is false)
+
+	// League-scoped ranks — populated when BoardOptions.LeagueScoping is
+	// set. LeagueRank is 1-indexed overall by VOR (descending);
+	// LeaguePositionRank is 1-indexed within Player.Position by VOR
+	// (descending). Both stay zero when no league scope is in play so
+	// consumers can distinguish "not applicable" from "rank 0."
+	LeagueRank         int
+	LeaguePositionRank int
 }
 
 // RosterConfig captures the fantasy-league shape draftprep needs to
@@ -362,6 +371,16 @@ func AnnotatePositionalTierBreaks(views []*AnnotatedView, thresholdPts float64) 
 // Read path: one PWV List filtered by (SeasonID, Week, ScoringFormat,
 // MaxRankECR); one Player List (all rows) to build the ID→Player map.
 // PWV rows without a matching Player are dropped.
+//
+// League-scoped compute (opts.LeagueScoping != nil): after the join,
+// ProjectedPoints is recomputed for skill-position rows (QB/RB/WR/TE)
+// via ComputeProjectedFantasyPoints against the league's ScoringSettings
+// — the raw stat lines land from the ProjectedPlayerWeek aggregate.
+// Kicker/defense rows keep the FantasyPros PPR precomputed points
+// because those positions need per-source data pigskin does not mirror
+// today (distance-split FGs; single-integer points-allowed).
+// LeagueRank / LeaguePositionRank annotations are set from the
+// resulting VOR ordering.
 func BuildBoard(ctx context.Context, reg *Registry, opts BoardOptions) ([]*AnnotatedView, error) {
 	pwvs, err := reg.PlayerWeekView.List(ctx, playerweekview.Filter{
 		SeasonID:      opts.SeasonID,
@@ -398,6 +417,15 @@ func BuildBoard(ctx context.Context, reg *Registry, opts BoardOptions) ([]*Annot
 		views = FilterDrafted(views)
 	}
 
+	// League-scoped compute path — override ProjectedPoints via the raw
+	// stat lines × league.ScoringSettings before annotators (VOR + tier
+	// breaks) run.
+	if opts.LeagueScoping != nil && reg.ProjectedPlayerWeek != nil {
+		if err := applyLeagueScopedProjections(ctx, reg, views, opts); err != nil {
+			return nil, fmt.Errorf("build board: league-scoped projections: %w", err)
+		}
+	}
+
 	AnnotateADPValue(views)
 	AnnotateVOR(views, opts.Roster)
 
@@ -407,9 +435,84 @@ func BuildBoard(ctx context.Context, reg *Registry, opts BoardOptions) ([]*Annot
 	}
 	AnnotatePositionalTierBreaks(views, threshold)
 
+	// Rank annotations — only meaningful under a league scope, where
+	// ProjectedPoints (and therefore VOR) actually reflect the league's
+	// rules. Fills LeagueRank / LeaguePositionRank based on VOR ordering.
+	if opts.LeagueScoping != nil {
+		AnnotateLeagueRanks(views)
+	}
+
 	sortFn := opts.Sort
 	if sortFn == nil {
 		sortFn = SortedByADP
 	}
 	return sortFn(views), nil
+}
+
+// applyLeagueScopedProjections overrides ProjectedPoints on each skill-
+// position row (QB/RB/WR/TE) with the value derived from the raw
+// projected stat line × the league's ScoringSettings. Rows without a
+// matching ProjectedPlayerWeek are left at their FantasyPros PPR value —
+// consistent with the mirror-only shape (partial data doesn't invent
+// zeros).
+func applyLeagueScopedProjections(ctx context.Context, reg *Registry, views []*AnnotatedView, opts BoardOptions) error {
+	projs, err := reg.ProjectedPlayerWeek.List(ctx, projectedplayerweek.Filter{
+		SeasonID: opts.SeasonID,
+		Week:     opts.Week,
+	})
+	if err != nil {
+		return fmt.Errorf("fetch projections: %w", err)
+	}
+	byPlayer := make(map[uuid.UUID]*projectedplayerweek.ProjectedPlayerWeek, len(projs))
+	for _, p := range projs {
+		byPlayer[p.PlayerID] = p
+	}
+
+	scoring := &opts.LeagueScoping.Settings.Scoring
+	for _, av := range views {
+		if av.Player == nil || av.View == nil {
+			continue
+		}
+		if !isSkillPosition(av.Player.Position) {
+			continue
+		}
+		pw, ok := byPlayer[av.View.PlayerID]
+		if !ok {
+			continue
+		}
+		av.View.ProjectedPoints = ComputeProjectedFantasyPoints(pw, scoring)
+	}
+	return nil
+}
+
+// isSkillPosition reports whether a position is one of the offensive
+// skill slots (QB/RB/WR/TE). Kickers and defenses use different upstream
+// shapes (distance-split FGs, points-allowed bucket distributions) that
+// pigskin does not mirror today; they stay on FantasyPros' PPR
+// precomputed points until those wire shapes land.
+func isSkillPosition(p player.Position) bool {
+	switch p {
+	case player.PositionQB, player.PositionRB, player.PositionWR, player.PositionTE:
+		return true
+	default:
+		return false
+	}
+}
+
+// AnnotateLeagueRanks sets LeagueRank (1-indexed overall by VOR
+// descending) and LeaguePositionRank (1-indexed within position by VOR
+// descending). Assumes AnnotateVOR has already run.
+func AnnotateLeagueRanks(views []*AnnotatedView) {
+	// Overall rank by VOR.
+	overall := SortedByVOR(views)
+	for i, av := range overall {
+		av.LeagueRank = i + 1
+	}
+	// Positional rank by VOR within each Position group.
+	for _, group := range GroupByPosition(views) {
+		sorted := SortedByVOR(group)
+		for i, av := range sorted {
+			av.LeaguePositionRank = i + 1
+		}
+	}
 }
