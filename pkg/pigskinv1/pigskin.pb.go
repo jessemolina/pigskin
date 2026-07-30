@@ -1527,8 +1527,16 @@ type BoardRow struct {
 	// 1-indexed rank within Position under the requested league's scoring
 	// rules. Zero when the request had no league scope.
 	LeaguePositionRank int32 `protobuf:"varint,17,opt,name=league_position_rank,json=leaguePositionRank,proto3" json:"league_position_rank,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Source of the projected_points value under the league-scoped
+	// compute path: "computed" (exact per-yard/per-TD multiplication with
+	// no approximation) or "estimated" (at least one bonus contribution
+	// came from approximation — yardage-bracket interpolation between
+	// published buckets, or position-averaged 40-yd explosive-play rates).
+	// Empty when the request had no league scope (the FantasyPros
+	// upstream value flows through unchanged).
+	ProjectedPointsSource string `protobuf:"bytes,18,opt,name=projected_points_source,json=projectedPointsSource,proto3" json:"projected_points_source,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *BoardRow) Reset() {
@@ -1680,6 +1688,13 @@ func (x *BoardRow) GetLeaguePositionRank() int32 {
 	return 0
 }
 
+func (x *BoardRow) GetProjectedPointsSource() string {
+	if x != nil {
+		return x.ProjectedPointsSource
+	}
+	return ""
+}
+
 var File_pigskin_v1_pigskin_proto protoreflect.FileDescriptor
 
 const file_pigskin_v1_pigskin_proto_rawDesc = "" +
@@ -1776,7 +1791,7 @@ const file_pigskin_v1_pigskin_proto_rawDesc = "" +
 	"\x04week\x18\x03 \x01(\x05R\x04week\x121\n" +
 	"\x06format\x18\x04 \x01(\x0e2\x19.pigskin.v1.ScoringFormatR\x06format\x12\x12\n" +
 	"\x04rows\x18\x05 \x01(\x05R\x04rows\x12/\n" +
-	"\x06league\x18\x06 \x01(\v2\x17.pigskin.v1.LeagueBriefR\x06league\"\xa2\x04\n" +
+	"\x06league\x18\x06 \x01(\v2\x17.pigskin.v1.LeagueBriefR\x06league\"\xda\x04\n" +
 	"\bBoardRow\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1b\n" +
 	"\tfull_name\x18\x02 \x01(\tR\bfullName\x12\x1a\n" +
@@ -1797,7 +1812,8 @@ const file_pigskin_v1_pigskin_proto_rawDesc = "" +
 	"\x0etier_break_pts\x18\x0f \x01(\x01R\ftierBreakPts\x12\x1f\n" +
 	"\vleague_rank\x18\x10 \x01(\x05R\n" +
 	"leagueRank\x120\n" +
-	"\x14league_position_rank\x18\x11 \x01(\x05R\x12leaguePositionRank*\x7f\n" +
+	"\x14league_position_rank\x18\x11 \x01(\x05R\x12leaguePositionRank\x126\n" +
+	"\x17projected_points_source\x18\x12 \x01(\tR\x15projectedPointsSource*\x7f\n" +
 	"\vDraftStatus\x12\x1c\n" +
 	"\x18DRAFT_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15DRAFT_STATUS_PREDRAFT\x10\x01\x12\x1c\n" +

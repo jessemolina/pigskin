@@ -574,11 +574,32 @@ func TestBuildBoard_LeagueScopedOverride(t *testing.T) {
 		byName[av.Player.FullName] = av
 	}
 
-	// ProjectedPoints came from the Tacos compute path, not the PWV
-	// upstream value.
-	wantAllen := 4000.0/25.0 + 32*6 + 550.0/8.0 + 12*6
-	wantBijan := 1500.0/8.0 + 6*6 + 40 + 40.0/15.0
-	wantJeff := 100 + 1400.0/15.0 + 8*6
+	// ProjectedPoints came from the Tacos compute path (base + #60
+	// explosive-play + #59 yardage-bonus approximation). Contributions
+	// per position:
+	//   Explosive (explosivePlayApprox × Tacos rates):
+	//     QB: 12*1 + 4*3 + 3*2 + 1*3 = 33
+	//     RB: 6*2 + 2*3               = 18
+	//     WR: 8*1 + 3*3               = 17
+	//   Yardage (positionYardageApprox scaled by player yds, interpolated
+	//   to bracket, × 3 pts):
+	//     QB (4000 pass yds, Tacos 400+ bracket, exact match at 400):
+	//         4000 × 0.000125 = 0.5 games × 3 = 1.5
+	//     RB (1500 rush yds, Tacos 125+ bracket, interp between 100/200):
+	//         scaled = {100: 8.34, 200: 0.4995}; interp(125) = 6.379875 × 3
+	//     WR (1400 rec yds, Tacos 145+ bracket, interp between 100/200):
+	//         scaled = {100: 5.6, 200: 0.28}; interp(145) = 3.206 × 3
+	// Compute yardage inline to avoid drift between test and impl rounding.
+	yardageAllen := 4000.0 * 0.000125 * 3.0
+	scaledBijan100 := 1500.0 * 0.00556
+	scaledBijan200 := 1500.0 * 0.000333
+	yardageBijan := (scaledBijan100 - 0.25*(scaledBijan100-scaledBijan200)) * 3.0
+	scaledJeff100 := 1400.0 * 0.004
+	scaledJeff200 := 1400.0 * 0.0002
+	yardageJeff := (scaledJeff100 - 0.45*(scaledJeff100-scaledJeff200)) * 3.0
+	wantAllen := 4000.0/25.0 + 32*6 + 550.0/8.0 + 12*6 + 33 + yardageAllen
+	wantBijan := 1500.0/8.0 + 6*6 + 40 + 40.0/15.0 + 18 + yardageBijan
+	wantJeff := 100 + 1400.0/15.0 + 8*6 + 17 + yardageJeff
 	if !approx(byName["Josh Allen"].View.ProjectedPoints, wantAllen) {
 		t.Errorf("Allen ProjectedPoints = %v, want ~%v", byName["Josh Allen"].View.ProjectedPoints, wantAllen)
 	}
@@ -587,6 +608,15 @@ func TestBuildBoard_LeagueScopedOverride(t *testing.T) {
 	}
 	if !approx(byName["Jefferson"].View.ProjectedPoints, wantJeff) {
 		t.Errorf("Jefferson ProjectedPoints = %v, want ~%v", byName["Jefferson"].View.ProjectedPoints, wantJeff)
+	}
+
+	// Source flag = Estimated on every row because Tacos rules trigger
+	// the #60 explosive-play approximation for skill positions.
+	for _, av := range board {
+		if av.ProjectedPointsSource != ProjectionSourceEstimated {
+			t.Errorf("%s ProjectedPointsSource = %q, want %q",
+				av.Player.FullName, av.ProjectedPointsSource, ProjectionSourceEstimated)
+		}
 	}
 
 	// LeagueRank populated (1-indexed by VOR desc). With only one player
@@ -645,5 +675,186 @@ func TestBuildBoard_NoLeagueScopingLeavesProjectionsUnchanged(t *testing.T) {
 	}
 	if board[0].LeagueRank != 0 || board[0].LeaguePositionRank != 0 {
 		t.Errorf("no-scope path populated LeagueRank/PositionRank: %d/%d", board[0].LeagueRank, board[0].LeaguePositionRank)
+	}
+	if board[0].ProjectedPointsSource != "" {
+		t.Errorf("no-scope path populated ProjectedPointsSource: %q", board[0].ProjectedPointsSource)
+	}
+}
+
+// TestBuildBoard_LeagueScoped_DropsSkillWithoutPPW validates the deeper
+// architectural fix: under a league scope, skill-position rows that
+// exist in PlayerWeekView but have no matching ProjectedPlayerWeek get
+// dropped from the board. Rationale: the authoritative row set for a
+// league-scoped view is "players we can score under this league's
+// rules." PWV-only skill rows would fall back to a PPR value, producing
+// a mixed-scoring board. K/DEF are unaffected because they never had
+// PPW coverage.
+func TestBuildBoard_LeagueScoped_DropsSkillWithoutPPW(t *testing.T) {
+	scored, unscored := uuid.New(), uuid.New()
+	players := []*player.Player{
+		{ID: scored, FullName: "Scored RB", Position: player.PositionRB},
+		{ID: unscored, FullName: "Unscored RB", Position: player.PositionRB},
+	}
+	views := []*playerweekview.PlayerWeekView{
+		// Both RBs appear in PWV with ADP + rank.
+		{PlayerID: scored, RankECR: 10, ADP: 1.5, ProjectedPoints: 300, ScoringFormat: playerweekview.ScoringPPR},
+		{PlayerID: unscored, RankECR: 25, ADP: 5.0, ProjectedPoints: 200, ScoringFormat: playerweekview.ScoringPPR},
+	}
+	// Only the scored RB has a PPW — the unscored one falls off the
+	// tacos board because we can't compute Tacos points for them.
+	projs := []*projectedplayerweek.ProjectedPlayerWeek{
+		{PlayerID: scored, RushYards: 1200, RushTDs: 8},
+	}
+	reg := NewRegistry(
+		nil,
+		player.NewService(&readerPlayerFake{rows: players}),
+		nil, nil, nil,
+		playerweekview.NewService(&readerViewFake{rows: views}),
+		nil,
+		projectedplayerweek.NewService(&readerProjectedFake{rows: projs}),
+	)
+
+	scoring := tacosScoringForTest()
+	lg := &league.League{Name: "Tacos", Settings: league.LeagueSettings{Scoring: *scoring}}
+
+	board, err := BuildBoard(context.Background(), reg, BoardOptions{
+		SeasonID:      2026,
+		Week:          0,
+		ScoringFormat: playerweekview.ScoringPPR,
+		Roster:        FratasyRoster(),
+		LeagueScoping: lg,
+	})
+	if err != nil {
+		t.Fatalf("BuildBoard: %v", err)
+	}
+	if len(board) != 1 {
+		t.Fatalf("board length = %d, want 1 (unscored RB should be dropped)", len(board))
+	}
+	if board[0].Player.FullName != "Scored RB" {
+		t.Errorf("board[0] = %q, want Scored RB", board[0].Player.FullName)
+	}
+	if board[0].ProjectedPointsSource != ProjectionSourceEstimated {
+		t.Errorf("scored RB source: got %q, want %q", board[0].ProjectedPointsSource, ProjectionSourceEstimated)
+	}
+}
+
+// TestBuildBoard_LeagueScoped_KeepsKickerAndDefFromPWV validates that
+// K/DEF rows still populate the league-scoped board even though they
+// have no PPW analog. Their ProjectedPoints stays at the upstream PPR
+// value; source flag stays blank (the signal that they're not
+// league-scored).
+func TestBuildBoard_LeagueScoped_KeepsKickerAndDefFromPWV(t *testing.T) {
+	rbID, kID, defID := uuid.New(), uuid.New(), uuid.New()
+	players := []*player.Player{
+		{ID: rbID, FullName: "RB1", Position: player.PositionRB},
+		{ID: kID, FullName: "K1", Position: player.PositionK},
+		{ID: defID, FullName: "DEF1", Position: player.PositionDEF},
+	}
+	views := []*playerweekview.PlayerWeekView{
+		{PlayerID: rbID, RankECR: 10, ADP: 1.5, ProjectedPoints: 300, ScoringFormat: playerweekview.ScoringPPR},
+		{PlayerID: kID, RankECR: 100, ADP: 15.0, ProjectedPoints: 140, ScoringFormat: playerweekview.ScoringPPR},
+		{PlayerID: defID, RankECR: 120, ADP: 16.0, ProjectedPoints: 130, ScoringFormat: playerweekview.ScoringPPR},
+	}
+	projs := []*projectedplayerweek.ProjectedPlayerWeek{
+		{PlayerID: rbID, RushYards: 1200, RushTDs: 8},
+	}
+	reg := NewRegistry(
+		nil,
+		player.NewService(&readerPlayerFake{rows: players}),
+		nil, nil, nil,
+		playerweekview.NewService(&readerViewFake{rows: views}),
+		nil,
+		projectedplayerweek.NewService(&readerProjectedFake{rows: projs}),
+	)
+
+	scoring := tacosScoringForTest()
+	lg := &league.League{Name: "Tacos", Settings: league.LeagueSettings{Scoring: *scoring}}
+
+	board, err := BuildBoard(context.Background(), reg, BoardOptions{
+		SeasonID:      2026,
+		Week:          0,
+		ScoringFormat: playerweekview.ScoringPPR,
+		Roster:        FratasyRoster(),
+		LeagueScoping: lg,
+	})
+	if err != nil {
+		t.Fatalf("BuildBoard: %v", err)
+	}
+	if len(board) != 3 {
+		t.Fatalf("board length = %d, want 3 (RB + K + DEF)", len(board))
+	}
+	byName := map[string]*AnnotatedView{}
+	for _, av := range board {
+		byName[av.Player.FullName] = av
+	}
+	if byName["K1"].ProjectedPointsSource != "" {
+		t.Errorf("K1 source: got %q, want blank (K/DEF stay PPR)", byName["K1"].ProjectedPointsSource)
+	}
+	if !approx(byName["K1"].View.ProjectedPoints, 140) {
+		t.Errorf("K1 ProjectedPoints: got %v, want 140 (PPR unchanged)", byName["K1"].View.ProjectedPoints)
+	}
+	if byName["DEF1"].ProjectedPointsSource != "" {
+		t.Errorf("DEF1 source: got %q, want blank", byName["DEF1"].ProjectedPointsSource)
+	}
+	if byName["RB1"].ProjectedPointsSource != ProjectionSourceEstimated {
+		t.Errorf("RB1 source: got %q, want %q", byName["RB1"].ProjectedPointsSource, ProjectionSourceEstimated)
+	}
+}
+
+// TestBuildBoard_LeagueScoped_SynthesizesViewForPPWOnlySkill validates
+// that a skill-position row with a ProjectedPlayerWeek but no
+// PlayerWeekView still appears on the league-scoped board — with a
+// synthesized minimal View so downstream annotators find non-nil
+// pointers. Rare in practice (would be a player projections publishes
+// but rankings doesn't), but the code path stays honest.
+func TestBuildBoard_LeagueScoped_SynthesizesViewForPPWOnlySkill(t *testing.T) {
+	skillID := uuid.New()
+	players := []*player.Player{
+		{ID: skillID, FullName: "PPW-only WR", Position: player.PositionWR},
+	}
+	// No PWV row for this player.
+	var views []*playerweekview.PlayerWeekView
+	projs := []*projectedplayerweek.ProjectedPlayerWeek{
+		{PlayerID: skillID, Receptions: 80, RecYards: 1100, RecTDs: 7},
+	}
+	reg := NewRegistry(
+		nil,
+		player.NewService(&readerPlayerFake{rows: players}),
+		nil, nil, nil,
+		playerweekview.NewService(&readerViewFake{rows: views}),
+		nil,
+		projectedplayerweek.NewService(&readerProjectedFake{rows: projs}),
+	)
+
+	scoring := tacosScoringForTest()
+	lg := &league.League{Name: "Tacos", Settings: league.LeagueSettings{Scoring: *scoring}}
+
+	// IncludeUndrafted=true — the synthesized View has ADP=0, which
+	// FilterDrafted would otherwise drop.
+	board, err := BuildBoard(context.Background(), reg, BoardOptions{
+		SeasonID:         2026,
+		Week:             0,
+		ScoringFormat:    playerweekview.ScoringPPR,
+		Roster:           FratasyRoster(),
+		LeagueScoping:    lg,
+		IncludeUndrafted: true,
+	})
+	if err != nil {
+		t.Fatalf("BuildBoard: %v", err)
+	}
+	if len(board) != 1 {
+		t.Fatalf("board length = %d, want 1", len(board))
+	}
+	if board[0].View == nil {
+		t.Fatal("synthesized View is nil")
+	}
+	if board[0].View.PlayerID != skillID {
+		t.Errorf("synthesized View.PlayerID mismatch")
+	}
+	if board[0].View.ProjectedPoints == 0 {
+		t.Errorf("expected non-zero ProjectedPoints from Tacos compute; got 0")
+	}
+	if board[0].ProjectedPointsSource != ProjectionSourceEstimated {
+		t.Errorf("source: got %q, want %q", board[0].ProjectedPointsSource, ProjectionSourceEstimated)
 	}
 }

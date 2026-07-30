@@ -35,6 +35,14 @@ type AnnotatedView struct {
 	// consumers can distinguish "not applicable" from "rank 0."
 	LeagueRank         int
 	LeaguePositionRank int
+
+	// ProjectedPointsSource labels how View.ProjectedPoints was derived
+	// under the league-scoped compute path. Empty on the no-scope path
+	// (the FantasyPros upstream value flows through unchanged).
+	// [ProjectionSourceComputed] means exact multiplication; [ProjectionSourceEstimated]
+	// means at least one bonus contribution came from approximation
+	// (bracket interpolation per #59 or explosive-play averages per #60).
+	ProjectedPointsSource ProjectionSource
 }
 
 // RosterConfig captures the fantasy-league shape draftprep needs to
@@ -364,24 +372,79 @@ func AnnotatePositionalTierBreaks(views []*AnnotatedView, thresholdPts float64) 
 // Composition entry point.
 // ---------------------------------------------------------------------
 
-// BuildBoard is the composition entry: reads PlayerWeekView + Player
-// from the registry, joins them into []*AnnotatedView, applies filters
-// + annotators per opts, and returns the ordered board.
+// BuildBoard is the composition entry. Returns the ordered draft-decision
+// board as a []*AnnotatedView after fetch, filter, annotate, and sort.
 //
-// Read path: one PWV List filtered by (SeasonID, Week, ScoringFormat,
-// MaxRankECR); one Player List (all rows) to build the ID→Player map.
-// PWV rows without a matching Player are dropped.
+// Two data-flow variants share the annotator + sort tail:
 //
-// League-scoped compute (opts.LeagueScoping != nil): after the join,
-// ProjectedPoints is recomputed for skill-position rows (QB/RB/WR/TE)
-// via ComputeProjectedFantasyPoints against the league's ScoringSettings
-// — the raw stat lines land from the ProjectedPlayerWeek aggregate.
-// Kicker/defense rows keep the FantasyPros PPR precomputed points
-// because those positions need per-source data pigskin does not mirror
-// today (distance-split FGs; single-integer points-allowed).
-// LeagueRank / LeaguePositionRank annotations are set from the
-// resulting VOR ordering.
+//   - No-scope (opts.LeagueScoping == nil): [buildNoScopeBoard] fetches
+//     PlayerWeekView as the primary row set. ProjectedPoints comes from
+//     the FantasyPros PPR precomputed value (mirror-only shape per
+//     ADR-006). Every position uses the same source.
+//
+//   - League-scoped (opts.LeagueScoping != nil): [buildLeagueBoard]
+//     splits the fetch by position. Skill positions (QB/RB/WR/TE) come
+//     from [projectedplayerweek.Service] — the scoreable universe under
+//     the target league's rules — and are enriched with PWV market data
+//     (ADP, rank_ecr, numeric_tier). Rows without matching PWV get a
+//     synthesized minimal PWV so downstream annotators stay uniform.
+//     Kickers and defenses come from PWV directly (pigskin doesn't
+//     mirror distance-split FG projections or single-integer
+//     points-allowed values yet — see #58 caveats), retaining FP PPR.
+//
+// The split reflects a design principle: for league-scoped views, the
+// authoritative row set is "players we can score under this league's
+// rules." Skill-position rows in PWV without a matching PPW would
+// present as PPR values on a Tacos board — dishonest ranking. This
+// architecture keeps those rows off league-scoped boards; they remain
+// on the no-scope board where they were always PPR-scored.
 func BuildBoard(ctx context.Context, reg *Registry, opts BoardOptions) ([]*AnnotatedView, error) {
+	var (
+		views []*AnnotatedView
+		err   error
+	)
+	if opts.LeagueScoping != nil && reg.ProjectedPlayerWeek != nil {
+		views, err = buildLeagueBoard(ctx, reg, opts)
+	} else {
+		views, err = buildNoScopeBoard(ctx, reg, opts)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	if len(opts.Positions) > 0 {
+		views = FilterByPositions(views, opts.Positions...)
+	}
+	if !opts.IncludeUndrafted {
+		views = FilterDrafted(views)
+	}
+
+	AnnotateADPValue(views)
+	AnnotateVOR(views, opts.Roster)
+
+	threshold := opts.TierBreakThresholdPts
+	if threshold == 0 {
+		threshold = defaultTierBreakThreshold
+	}
+	AnnotatePositionalTierBreaks(views, threshold)
+
+	// Rank annotations — only meaningful under a league scope, where
+	// ProjectedPoints (and therefore VOR) actually reflect the league's
+	// rules. Fills LeagueRank / LeaguePositionRank based on VOR ordering.
+	if opts.LeagueScoping != nil {
+		AnnotateLeagueRanks(views)
+	}
+
+	sortFn := opts.Sort
+	if sortFn == nil {
+		sortFn = SortedByADP
+	}
+	return sortFn(views), nil
+}
+
+// buildNoScopeBoard fetches PWV as the primary row set (current shape).
+// PWV rows without a matching Player are dropped.
+func buildNoScopeBoard(ctx context.Context, reg *Registry, opts BoardOptions) ([]*AnnotatedView, error) {
 	pwvs, err := reg.PlayerWeekView.List(ctx, playerweekview.Filter{
 		SeasonID:      opts.SeasonID,
 		Week:          opts.Week,
@@ -409,80 +472,103 @@ func BuildBoard(ctx context.Context, reg *Registry, opts BoardOptions) ([]*Annot
 		}
 		views = append(views, &AnnotatedView{View: pwv, Player: p})
 	}
-
-	if len(opts.Positions) > 0 {
-		views = FilterByPositions(views, opts.Positions...)
-	}
-	if !opts.IncludeUndrafted {
-		views = FilterDrafted(views)
-	}
-
-	// League-scoped compute path — override ProjectedPoints via the raw
-	// stat lines × league.ScoringSettings before annotators (VOR + tier
-	// breaks) run.
-	if opts.LeagueScoping != nil && reg.ProjectedPlayerWeek != nil {
-		if err := applyLeagueScopedProjections(ctx, reg, views, opts); err != nil {
-			return nil, fmt.Errorf("build board: league-scoped projections: %w", err)
-		}
-	}
-
-	AnnotateADPValue(views)
-	AnnotateVOR(views, opts.Roster)
-
-	threshold := opts.TierBreakThresholdPts
-	if threshold == 0 {
-		threshold = defaultTierBreakThreshold
-	}
-	AnnotatePositionalTierBreaks(views, threshold)
-
-	// Rank annotations — only meaningful under a league scope, where
-	// ProjectedPoints (and therefore VOR) actually reflect the league's
-	// rules. Fills LeagueRank / LeaguePositionRank based on VOR ordering.
-	if opts.LeagueScoping != nil {
-		AnnotateLeagueRanks(views)
-	}
-
-	sortFn := opts.Sort
-	if sortFn == nil {
-		sortFn = SortedByADP
-	}
-	return sortFn(views), nil
+	return views, nil
 }
 
-// applyLeagueScopedProjections overrides ProjectedPoints on each skill-
-// position row (QB/RB/WR/TE) with the value derived from the raw
-// projected stat line × the league's ScoringSettings. Rows without a
-// matching ProjectedPlayerWeek are left at their FantasyPros PPR value —
-// consistent with the mirror-only shape (partial data doesn't invent
-// zeros).
-func applyLeagueScopedProjections(ctx context.Context, reg *Registry, views []*AnnotatedView, opts BoardOptions) error {
-	projs, err := reg.ProjectedPlayerWeek.List(ctx, projectedplayerweek.Filter{
+// buildLeagueBoard fetches ProjectedPlayerWeek as the primary row set
+// for skill positions and PlayerWeekView for K/DEF, joining Player onto
+// both. Skill-position PPW rows without a matching Player are dropped;
+// PPW rows without a matching PWV get a synthesized minimal View so
+// downstream annotators find a non-nil pointer.
+//
+// MaxRankECR filter: skill positions get an implicit filter via the
+// smaller PPW universe; K/DEF get the explicit filter here since PWV
+// is fetched without it (needed for market enrichment of arbitrary
+// skill rows).
+func buildLeagueBoard(ctx context.Context, reg *Registry, opts BoardOptions) ([]*AnnotatedView, error) {
+	ppws, err := reg.ProjectedPlayerWeek.List(ctx, projectedplayerweek.Filter{
 		SeasonID: opts.SeasonID,
 		Week:     opts.Week,
 	})
 	if err != nil {
-		return fmt.Errorf("fetch projections: %w", err)
+		return nil, fmt.Errorf("build board: fetch projections: %w", err)
 	}
-	byPlayer := make(map[uuid.UUID]*projectedplayerweek.ProjectedPlayerWeek, len(projs))
-	for _, p := range projs {
-		byPlayer[p.PlayerID] = p
+
+	pwvs, err := reg.PlayerWeekView.List(ctx, playerweekview.Filter{
+		SeasonID:      opts.SeasonID,
+		Week:          opts.Week,
+		ScoringFormat: opts.ScoringFormat,
+		// MaxRankECR intentionally omitted — applied post-join to K/DEF
+		// only, since skill positions come from PPW.
+	})
+	if err != nil {
+		return nil, fmt.Errorf("build board: fetch views: %w", err)
+	}
+	pwvByPlayer := make(map[uuid.UUID]*playerweekview.PlayerWeekView, len(pwvs))
+	for _, v := range pwvs {
+		pwvByPlayer[v.PlayerID] = v
+	}
+
+	players, err := reg.Player.List(ctx, player.Filter{})
+	if err != nil {
+		return nil, fmt.Errorf("build board: fetch players: %w", err)
+	}
+	playersByID := make(map[uuid.UUID]*player.Player, len(players))
+	for _, p := range players {
+		playersByID[p.ID] = p
 	}
 
 	scoring := &opts.LeagueScoping.Settings.Scoring
-	for _, av := range views {
-		if av.Player == nil || av.View == nil {
-			continue
-		}
-		if !isSkillPosition(av.Player.Position) {
-			continue
-		}
-		pw, ok := byPlayer[av.View.PlayerID]
+	views := make([]*AnnotatedView, 0, len(ppws)+len(pwvs)/8)
+
+	// Skill positions — PPW is authoritative.
+	for _, ppw := range ppws {
+		p, ok := playersByID[ppw.PlayerID]
 		if !ok {
 			continue
 		}
-		av.View.ProjectedPoints = ComputeProjectedFantasyPoints(pw, scoring)
+		if !isSkillPosition(p.Position) {
+			continue
+		}
+		pwv := pwvByPlayer[ppw.PlayerID]
+		if pwv == nil {
+			// PPW row without PWV — synthesize the identity so annotators
+			// downstream don't nil-panic. ADP/rank_ecr/tier all zero,
+			// which downstream filters treat as "not present."
+			pwv = &playerweekview.PlayerWeekView{
+				SeasonID:      opts.SeasonID,
+				Week:          opts.Week,
+				PlayerID:      ppw.PlayerID,
+				ScoringFormat: opts.ScoringFormat,
+			}
+		}
+		pts, source := ComputeProjectedFantasyPoints(ppw, p.Position, scoring)
+		pwv.ProjectedPoints = pts
+		views = append(views, &AnnotatedView{
+			View:                  pwv,
+			Player:                p,
+			ProjectedPointsSource: source,
+		})
 	}
-	return nil
+
+	// K/DEF — no PPW available for these positions today; retain PWV's
+	// FantasyPros PPR value. Source flag stays empty as the signal to
+	// board readers that these rows are NOT league-scored.
+	for _, pwv := range pwvs {
+		p, ok := playersByID[pwv.PlayerID]
+		if !ok {
+			continue
+		}
+		if p.Position != player.PositionK && p.Position != player.PositionDEF {
+			continue
+		}
+		if opts.MaxRankECR > 0 && pwv.RankECR > opts.MaxRankECR {
+			continue
+		}
+		views = append(views, &AnnotatedView{View: pwv, Player: p})
+	}
+
+	return views, nil
 }
 
 // isSkillPosition reports whether a position is one of the offensive

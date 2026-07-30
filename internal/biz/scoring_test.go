@@ -6,6 +6,7 @@ import (
 	"github.com/mentaurolabs/go-check"
 
 	"github.com/jessemolina/pigskin/internal/domain/league"
+	"github.com/jessemolina/pigskin/internal/domain/player"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekstat"
 	"github.com/jessemolina/pigskin/internal/domain/projectedplayerweek"
 )
@@ -17,6 +18,8 @@ const scoreEpsilon = 0.001
 // tacosScoringForTest is the "Tacos & Cerveza" ScoringSettings assembled
 // inline to keep the compute-path test hermetic. Production loads the
 // same values from configs/scoring/tacos.yaml via internal/data/file/.
+// Kept in sync with configs/scoring/tacos.yaml — when the YAML gains a
+// new field, mirror it here or the test drifts from production.
 func tacosScoringForTest() *league.ScoringSettings {
 	return &league.ScoringSettings{
 		PointsPerPassYard: 1.0 / 25.0,
@@ -25,12 +28,16 @@ func tacosScoringForTest() *league.ScoringSettings {
 		PointsPerPassBonus: []league.Bracket{
 			{Threshold: 400, Points: 3.0},
 		},
+		Points40YardPassTD: 3.0,
+		Points40YardPass:   1.0, // +1 per 40+ yard non-TD completion
 
 		PointsPerRushYard: 1.0 / 8.0,
 		PointsPerRushTD:   6.0,
 		PointsPerRushBonus: []league.Bracket{
 			{Threshold: 125, Points: 3.0},
 		},
+		Points40YardRushTD: 3.0,
+		Points40YardRush:   2.0,
 
 		PointsPerRecYard:   1.0 / 15.0,
 		PointsPerRecTD:     6.0,
@@ -38,6 +45,8 @@ func tacosScoringForTest() *league.ScoringSettings {
 		PointsPerRecBonus: []league.Bracket{
 			{Threshold: 145, Points: 3.0},
 		},
+		Points40YardRecTD: 3.0,
+		Points40YardRec:   1.0,
 
 		PointsPerFumbleLost:         -2.0,
 		PointsPerTwoPointConversion: 2.0,
@@ -207,36 +216,166 @@ func TestComputeFantasyPoints_NilInputs(t *testing.T) {
 	}
 }
 
-// TestComputeProjectedFantasyPoints_TacosDualThreatQB exercises the
-// float-input compute path against the Tacos ruleset. The expected value
-// tracks ComputeFantasyPoints under equivalent int inputs — the two
-// functions share arithmetic shape and diverge only on the input type.
-func TestComputeProjectedFantasyPoints_Tacos(t *testing.T) {
+// projArgs is the compound input for ComputeProjectedFantasyPoints — a
+// three-arg function wrapped for go-check.
+type projArgs struct {
+	pw    *projectedplayerweek.ProjectedPlayerWeek
+	pos   player.Position
+	rules *league.ScoringSettings
+}
+
+// TestComputeProjectedFantasyPoints_TacosBase exercises the base
+// arithmetic (no bonus contributions) against the Tacos ruleset. Uses
+// PositionK — kickers aren't in the explosive-play approximation map,
+// so this isolates the per-yard/per-TD multiplication from the #60
+// approximations. Yardage-bracket bonuses (#59) stay at zero because
+// the fixtures leave the 100/200/300/400 buckets empty.
+func TestComputeProjectedFantasyPoints_TacosBase(t *testing.T) {
 	scoring := tacosScoringForTest()
 
 	table := check.NewTable(
-		check.WithPureFunc[*projectedplayerweek.ProjectedPlayerWeek, float64](func(pw *projectedplayerweek.ProjectedPlayerWeek) float64 {
-			return ComputeProjectedFantasyPoints(pw, scoring)
+		check.WithPureFunc(func(a projArgs) float64 {
+			pts, _ := ComputeProjectedFantasyPoints(a.pw, a.pos, a.rules)
+			return pts
 		}),
-		check.WithEvaluator[*projectedplayerweek.ProjectedPlayerWeek, float64](check.ApproximateEpsilon(scoreEpsilon)),
+		check.WithEvaluator[projArgs, float64](check.ApproximateEpsilon(scoreEpsilon)),
 	)
 	table.Add(
-		// Dual-threat QB — same shape as the actuals compute path.
-		check.NewCase("dual-threat QB projection",
-			&projectedplayerweek.ProjectedPlayerWeek{PassYards: 250, PassTDs: 2, RushYards: 50},
+		// Dual-threat QB base line — same shape as the actuals compute path.
+		check.NewCase("dual-threat QB base projection",
+			projArgs{
+				pw:    &projectedplayerweek.ProjectedPlayerWeek{PassYards: 250, PassTDs: 2, RushYards: 50},
+				pos:   player.PositionK, // skip explosive-play approximation
+				rules: scoring,
+			},
 			250.0/25.0+2*6+50.0/8.0),
 
 		// Volume WR — receptions × 1 (PPR) + yardage rate + TDs.
-		check.NewCase("volume WR projection",
-			&projectedplayerweek.ProjectedPlayerWeek{Receptions: 10, RecYards: 100, RecTDs: 1},
+		check.NewCase("volume WR base projection",
+			projArgs{
+				pw:    &projectedplayerweek.ProjectedPlayerWeek{Receptions: 10, RecYards: 100, RecTDs: 1},
+				pos:   player.PositionK,
+				rules: scoring,
+			},
 			10+100.0/15.0+6),
 
 		// Full-season float projections retain precision.
-		check.NewCase("season-long QB projection",
-			&projectedplayerweek.ProjectedPlayerWeek{PassYards: 4287.3, PassTDs: 32.4, RushYards: 512.6, RushTDs: 4.1, PassInts: 12.7},
+		check.NewCase("season-long QB base projection",
+			projArgs{
+				pw:    &projectedplayerweek.ProjectedPlayerWeek{PassYards: 4287.3, PassTDs: 32.4, RushYards: 512.6, RushTDs: 4.1, PassInts: 12.7},
+				pos:   player.PositionK,
+				rules: scoring,
+			},
 			4287.3/25.0+32.4*6+512.6/8.0+4.1*6+12.7*-2),
 	)
 	table.Run(t)
+}
+
+// TestComputeProjectedFantasyPoints_TacosYardageBonus validates the #59
+// position-averaged approximation path. The Tacos config carries
+// single-threshold brackets at 125 (rush), 145 (rec), 400 (pass); the
+// biz compute layer scales positionYardageApprox rates by the player's
+// total yardage, then interpolates to each bracket via
+// analytics.EstimateThresholdCrossings.
+//
+// Uses PositionRB / PositionWR for the position-averaged rates to fire.
+// Passing K would return zero (K isn't in positionYardageApprox), so
+// this test uses the actual skill positions and computes the expected
+// yardage contribution alongside — the explosive-play contribution for
+// the same position rides along and is baked into expected values.
+func TestComputeProjectedFantasyPoints_TacosYardageBonus(t *testing.T) {
+	scoring := tacosScoringForTest()
+
+	// Bijan-shape RB — 1500 rush yds. RB rates: {100: 0.00556, 200: 0.000333}.
+	// Scaled: {100: 8.34, 200: 0.4995}.
+	// Interpolate to 125: 8.34 - 0.25 * (8.34 - 0.4995) = 8.34 - 1.9601 = 6.3799.
+	// Bracket points = 3 → yardage bonus contribution = 19.14.
+	// Plus RB explosive-play (Rush40YdPlays=6 × Points40YardRush=2 +
+	// Rush40YdTDs=2 × Points40YardRushTD=3) = 12 + 6 = 18.
+	bijan := &projectedplayerweek.ProjectedPlayerWeek{
+		RushYards: 1500,
+		RushTDs:   6,
+	}
+	baseBijan := 1500.0/8.0 + 6*6 // per-yard + per-TD only
+	yardageBonusBijan := 6.3799 * 3.0
+	explosiveBonusBijan := 18.0
+	pts, source := ComputeProjectedFantasyPoints(bijan, player.PositionRB, scoring)
+	if !approxEq(pts, baseBijan+yardageBonusBijan+explosiveBonusBijan, 0.01) {
+		t.Errorf("Bijan compute: got %v, want %v (base %v + yardage %v + explosive %v)",
+			pts, baseBijan+yardageBonusBijan+explosiveBonusBijan, baseBijan, yardageBonusBijan, explosiveBonusBijan)
+	}
+	if source != ProjectionSourceEstimated {
+		t.Errorf("source flag: got %q, want %q (yardage bracket = estimated)", source, ProjectionSourceEstimated)
+	}
+
+	// Jefferson-shape WR — 1400 rec yds. WR rates: {100: 0.004, 200: 0.0002}.
+	// Scaled: {100: 5.6, 200: 0.28}.
+	// Interpolate to 145: 5.6 - 0.45 * (5.6 - 0.28) = 5.6 - 2.394 = 3.206.
+	// Bracket points = 3 → yardage bonus contribution = 9.618.
+	// Plus WR explosive-play = 8 + 9 = 17.
+	jefferson := &projectedplayerweek.ProjectedPlayerWeek{
+		Receptions: 100,
+		RecYards:   1400,
+		RecTDs:     8,
+	}
+	baseJefferson := 100 + 1400.0/15.0 + 8*6
+	yardageBonusJefferson := 3.206 * 3.0
+	explosiveBonusJefferson := 17.0
+	pts, source = ComputeProjectedFantasyPoints(jefferson, player.PositionWR, scoring)
+	if !approxEq(pts, baseJefferson+yardageBonusJefferson+explosiveBonusJefferson, 0.01) {
+		t.Errorf("Jefferson compute: got %v, want %v", pts, baseJefferson+yardageBonusJefferson+explosiveBonusJefferson)
+	}
+	if source != ProjectionSourceEstimated {
+		t.Errorf("source flag: got %q, want %q", source, ProjectionSourceEstimated)
+	}
+}
+
+// TestComputeProjectedFantasyPoints_TacosExplosivePlayAndYardage validates
+// the #60 position-averaged explosive-play path together with the #59
+// yardage-bonus path — both fire simultaneously for a skill-position
+// player under Tacos rules.
+func TestComputeProjectedFantasyPoints_TacosExplosivePlayAndYardage(t *testing.T) {
+	scoring := tacosScoringForTest()
+
+	// Josh Allen QB — dual-threat.
+	//
+	// Base: 4000/25 + 32*6 + 550/8 + 12*6 = 492.75
+	//
+	// #60 explosive-play (QB rates × Tacos scoring):
+	//   Pass40YdCompletions=12 × Points40YardPass=1  = 12
+	//   Pass40YdTDs=4         × Points40YardPassTD=3 = 12
+	//   Rush40YdPlays=3       × Points40YardRush=2   = 6
+	//   Rush40YdTDs=1         × Points40YardRushTD=3 = 3
+	// Explosive contribution = 33.
+	//
+	// #59 yardage bonus (QB Tacos has one 400+ pass bracket at +3):
+	//   Rates: {300: 0.00125, 400: 0.000125}. Scaled by 4000 pass yds:
+	//   {300: 5, 400: 0.5}. Exact match at 400 → 0.5 games. × 3 = 1.5.
+	allen := &projectedplayerweek.ProjectedPlayerWeek{
+		PassYards: 4000, PassTDs: 32, RushYards: 550, RushTDs: 12,
+	}
+	baseAllen := 4000.0/25.0 + 32*6 + 550.0/8.0 + 12*6
+	explosiveAllen := 12*1.0 + 4*3.0 + 3*2.0 + 1*3.0
+	yardageAllen := 0.5 * 3.0
+	pts, source := ComputeProjectedFantasyPoints(allen, player.PositionQB, scoring)
+	if !approxEq(pts, baseAllen+explosiveAllen+yardageAllen, scoreEpsilon) {
+		t.Errorf("Allen compute: got %v, want %v (base %v + explosive %v + yardage %v)",
+			pts, baseAllen+explosiveAllen+yardageAllen, baseAllen, explosiveAllen, yardageAllen)
+	}
+	if source != ProjectionSourceEstimated {
+		t.Errorf("source flag: got %q, want %q (explosive-play = estimated)", source, ProjectionSourceEstimated)
+	}
+
+	// K row — no approximation fires because kickers aren't in either
+	// positionYardageApprox or explosivePlayApprox. Source stays Computed.
+	kicker := &projectedplayerweek.ProjectedPlayerWeek{FGMade: 25, XPMade: 30}
+	pts, source = ComputeProjectedFantasyPoints(kicker, player.PositionK, scoring)
+	if pts != 25*3+30 { // fg × per_fg_0_39 + xp × per_xp
+		t.Errorf("kicker base pts: got %v, want %v", pts, 25*3+30)
+	}
+	if source != ProjectionSourceComputed {
+		t.Errorf("kicker source: got %q, want %q (no approximation fired)", source, ProjectionSourceComputed)
+	}
 }
 
 // TestComputeProjectedFantasyPoints_NilInputs mirrors the sibling nil
@@ -246,12 +385,23 @@ func TestComputeProjectedFantasyPoints_NilInputs(t *testing.T) {
 	scoring := tacosScoringForTest()
 	pw := &projectedplayerweek.ProjectedPlayerWeek{PassYards: 100}
 
-	if got := ComputeProjectedFantasyPoints(nil, scoring); got != 0 {
+	if got, _ := ComputeProjectedFantasyPoints(nil, player.PositionQB, scoring); got != 0 {
 		t.Errorf("nil pw: got %v, want 0", got)
 	}
-	if got := ComputeProjectedFantasyPoints(pw, nil); got != 0 {
+	if got, _ := ComputeProjectedFantasyPoints(pw, player.PositionQB, nil); got != 0 {
 		t.Errorf("nil scoring: got %v, want 0", got)
 	}
+}
+
+// approxEq is a small float tolerance helper — scoring_test's existing
+// go-check evaluators use it via the package's Approximate paths, but
+// the non-table tests above need it directly.
+func approxEq(a, b, eps float64) bool {
+	diff := a - b
+	if diff < 0 {
+		diff = -diff
+	}
+	return diff < eps
 }
 
 func TestPickBracket(t *testing.T) {

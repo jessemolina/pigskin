@@ -20,6 +20,7 @@ scoring:
     yardage_bonuses:
       - { threshold: 400, points: 3, mode: select-one }
     per_40_yard_td: 3           # explosive-play bonus
+    per_40_yard_play: 1         # +1 per 40+ yard non-TD completion
 
   rushing:
     per_yard: 0.125             # 1 pt per 8 yd — 25% RB uplift
