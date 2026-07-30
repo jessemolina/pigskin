@@ -1,0 +1,63 @@
+version: 1
+league_key: fratasy
+name: "Fratasy League"
+season_id: 2026
+num_teams: 12
+
+provenance:
+  authored_by: jesse
+  source: "ESPN league settings, 2026 season"
+  verified_at: "2026-07-30"
+
+# Conventional full-PPR with keeper considerations.
+# See .claude/memory/notes/2026-leagues-scoring.md.
+scoring:
+  passing:
+    per_yard: 0.04              # 1 pt per 25 yd
+    per_td: 4
+    per_int: -2
+
+  rushing:
+    per_yard: 0.1               # 1 pt per 10 yd
+    per_td: 6
+
+  receiving:
+    per_yard: 0.1               # 1 pt per 10 yd
+    per_td: 6
+    per_reception: 1            # full PPR
+
+  misc:
+    per_fumble_lost: -2
+    per_two_point_conversion: 2
+
+  kicking:
+    per_xp: 1
+    per_fg_0_39: 3
+    per_fg_40_49: 4
+    per_fg_50_plus: 5
+
+  defense:
+    per_sack: 1
+    per_int: 2
+    per_fum_rec: 2
+    per_defensive_td: 6
+    per_safety: 2
+    # ESPN defaults; adjust to authoritative league config when available.
+    points_allowed:
+      - { threshold: 0, points: 10 }
+      - { threshold: 1, points: 7 }
+      - { threshold: 7, points: 4 }
+      - { threshold: 14, points: 1 }
+      - { threshold: 28, points: -1 }
+      - { threshold: 35, points: -4 }
+
+roster:
+  QB: 1
+  RB: 2
+  WR: 2
+  TE: 1
+  FLEX: 1
+  K: 1
+  DEF: 1
+  BN: 5
+  IR: 1

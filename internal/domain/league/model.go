@@ -41,12 +41,63 @@ type LeagueSettings struct {
 	Roster  RosterConfig
 }
 
-// ScoringSettings maps source-provided stat IDs to point values under this
-// league's scoring rules. Modeled as an opaque map because different
-// sources use different stat ID namespaces; per-source translation lives
-// in internal/data/{source}/league.go.
+// ScoringSettings is the source-neutral scoring configuration for a
+// league. Every field is a rate, a flat bonus, or a bracket table. A
+// zero-valued field contributes zero — an ESPN-shaped ruleset simply
+// leaves the explosive-play and yardage-bonus tables empty.
+//
+// Sources (file YAML, Yahoo API, ESPN API) each translate their native
+// vocabulary into this shape in internal/data/{source}/league.go; the
+// domain carries no source concept. Biz consumes this shape directly
+// (arithmetic lives in biz.ComputeFantasyPoints).
 type ScoringSettings struct {
-	StatModifiers map[int]float64
+	// Passing.
+	PointsPerPassYard  float64
+	PointsPerPassTD    float64
+	PointsPerInt       float64
+	PointsPerPassBonus []Bracket // yardage-thresholds (e.g., Yahoo 400+).
+	Points40YardPassTD float64   // explosive-play flat bonus per 40+ yd pass TD.
+
+	// Rushing.
+	PointsPerRushYard  float64
+	PointsPerRushTD    float64
+	PointsPerRushBonus []Bracket // yardage-thresholds (e.g., Yahoo 125+).
+	Points40YardRushTD float64
+	Points40YardRush   float64 // Yahoo: +2 per 40-yard run (non-TD).
+
+	// Receiving.
+	PointsPerRecYard   float64
+	PointsPerRecTD     float64
+	PointsPerReception float64 // 1.0 = PPR, 0.5 = half PPR, 0 = standard.
+	PointsPerRecBonus  []Bracket
+	Points40YardRecTD  float64
+	Points40YardRec    float64
+
+	// Misc offense.
+	PointsPerFumbleLost         float64
+	PointsPerTwoPointConversion float64
+
+	// Kicking — bracket-based per distance.
+	PointsPerXP           float64
+	PointsPerFGMade0to39  float64
+	PointsPerFGMade40to49 float64
+	PointsPerFGMade50Plus float64
+
+	// Defense / Special Teams.
+	PointsPerSack         float64
+	PointsPerDefInt       float64
+	PointsPerFumRec       float64
+	PointsPerDefensiveTD  float64
+	PointsPerSafety       float64
+	PointsAllowedBrackets []Bracket // e.g., Yahoo: 0→18, 1-6→15, ..., 35+→2.
+}
+
+// Bracket is a threshold-driven flat bonus, part of ScoringSettings.
+// Applied when the observed value is >= Threshold. Selection semantics
+// (single-select vs cumulative) live with the arithmetic in biz.
+type Bracket struct {
+	Threshold int
+	Points    float64
 }
 
 // RosterConfig is the required position mix for a team's roster

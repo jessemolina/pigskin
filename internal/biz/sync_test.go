@@ -7,9 +7,45 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jessemolina/pigskin/internal/domain/league"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
 )
+
+// fakeLeagueUpstream implements league.Upstream. Records the last
+// seasonID it received for assertion.
+type fakeLeagueUpstream struct {
+	rows         []*league.League
+	err          error
+	lastSeasonID int
+}
+
+func (f *fakeLeagueUpstream) List(_ context.Context, seasonID int) ([]*league.League, error) {
+	f.lastSeasonID = seasonID
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.rows, nil
+}
+
+// stubLeagueReadWriter captures SaveBatch calls without a real DB.
+type stubLeagueReadWriter struct {
+	saved []*league.League
+}
+
+func (s *stubLeagueReadWriter) Get(context.Context, uuid.UUID) (*league.League, error) {
+	return nil, errors.New("stub: Get not used")
+}
+func (s *stubLeagueReadWriter) List(context.Context, int) ([]*league.League, error) {
+	return nil, errors.New("stub: List not used")
+}
+func (s *stubLeagueReadWriter) Save(context.Context, *league.League) error {
+	return errors.New("stub: Save not used")
+}
+func (s *stubLeagueReadWriter) SaveBatch(_ context.Context, lgs []*league.League) error {
+	s.saved = append(s.saved, lgs...)
+	return nil
+}
 
 // fakePlayerUpstream implements player.Upstream with in-memory canned
 // data. Records the last Filter it received so tests can assert on it.
@@ -82,11 +118,17 @@ func (s *stubViewReadWriter) SaveBatch(_ context.Context, vs []*playerweekview.P
 }
 
 // registryForTest wraps stub services around the stub ReadWriters.
-func registryForTest(ps *stubPlayerReadWriter, vs *stubViewReadWriter) *Registry {
+// leagueRW may be nil for tests that don't touch the League service.
+func registryForTest(ps *stubPlayerReadWriter, vs *stubViewReadWriter, leagueRW *stubLeagueReadWriter) *Registry {
+	var leagueSvc *league.Service
+	if leagueRW != nil {
+		leagueSvc = league.NewService(leagueRW)
+	}
 	return NewRegistry(
 		nil, // season — unused in the sync tests
 		player.NewService(ps),
-		nil, nil, nil,
+		leagueSvc,
+		nil, nil,
 		playerweekview.NewService(vs),
 		nil, // playerweekstat — unused
 	)
@@ -99,7 +141,7 @@ func TestSyncPlayer_HappyPath(t *testing.T) {
 		{ID: uuid.New(), FullName: "C", Position: player.PositionWR},
 	}}
 	writer := &stubPlayerReadWriter{}
-	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}), up, &fakeViewUpstream{})
+	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}, nil), nil, up, &fakeViewUpstream{})
 
 	got, err := svc.SyncPlayer(context.Background())
 	if err != nil {
@@ -116,7 +158,7 @@ func TestSyncPlayer_HappyPath(t *testing.T) {
 func TestSyncPlayer_EmptyUpstream(t *testing.T) {
 	up := &fakePlayerUpstream{rows: nil}
 	writer := &stubPlayerReadWriter{}
-	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}), up, &fakeViewUpstream{})
+	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}, nil), nil, up, &fakeViewUpstream{})
 
 	got, err := svc.SyncPlayer(context.Background())
 	if err != nil {
@@ -130,7 +172,7 @@ func TestSyncPlayer_EmptyUpstream(t *testing.T) {
 func TestSyncPlayer_UpstreamError(t *testing.T) {
 	up := &fakePlayerUpstream{err: errors.New("boom")}
 	writer := &stubPlayerReadWriter{}
-	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}), up, &fakeViewUpstream{})
+	svc := NewSyncService(registryForTest(writer, &stubViewReadWriter{}, nil), nil, up, &fakeViewUpstream{})
 
 	_, err := svc.SyncPlayer(context.Background())
 	if err == nil {
@@ -152,7 +194,7 @@ func TestSyncPlayerWeekView_MergeIsDegenerateSingleSource(t *testing.T) {
 		ADP:           1.4,
 	}}}
 	writer := &stubViewReadWriter{}
-	svc := NewSyncService(registryForTest(&stubPlayerReadWriter{}, writer), &fakePlayerUpstream{}, up)
+	svc := NewSyncService(registryForTest(&stubPlayerReadWriter{}, writer, nil), nil, &fakePlayerUpstream{}, up)
 
 	got, err := svc.SyncPlayerWeekView(context.Background(), 2026, 0)
 	if err != nil {
@@ -172,6 +214,10 @@ func TestSyncPlayerWeekView_MergeIsDegenerateSingleSource(t *testing.T) {
 
 func TestSyncAll_HappyPath(t *testing.T) {
 	pid := uuid.New()
+	lgID := uuid.New()
+	leagueUp := &fakeLeagueUpstream{rows: []*league.League{
+		{ID: lgID, SeasonID: 2026, Name: "Test League", NumTeams: 12},
+	}}
 	playerUp := &fakePlayerUpstream{rows: []*player.Player{
 		{ID: pid, FullName: "Josh Allen", Position: player.PositionQB},
 	}}
@@ -180,16 +226,73 @@ func TestSyncAll_HappyPath(t *testing.T) {
 	}}}
 	pw := &stubPlayerReadWriter{}
 	vw := &stubViewReadWriter{}
-	svc := NewSyncService(registryForTest(pw, vw), playerUp, viewUp)
+	lw := &stubLeagueReadWriter{}
+	svc := NewSyncService(registryForTest(pw, vw, lw), leagueUp, playerUp, viewUp)
 
 	res, err := svc.SyncAll(context.Background(), 2026, 0)
 	if err != nil {
 		t.Fatalf("SyncAll: %v", err)
 	}
-	if res.Players != 1 || res.PlayerWeekViews != 1 {
+	if res.Leagues != 1 || res.Players != 1 || res.PlayerWeekViews != 1 {
 		t.Errorf("result: %+v", res)
 	}
 	if res.Duration <= 0 {
 		t.Errorf("Duration = %v, expected positive", res.Duration)
+	}
+	if leagueUp.lastSeasonID != 2026 {
+		t.Errorf("league upstream got seasonID=%d, want 2026", leagueUp.lastSeasonID)
+	}
+}
+
+func TestSyncLeagues_HappyPath(t *testing.T) {
+	up := &fakeLeagueUpstream{rows: []*league.League{
+		{ID: uuid.New(), SeasonID: 2026, Name: "L1", NumTeams: 12},
+		{ID: uuid.New(), SeasonID: 2026, Name: "L2", NumTeams: 10},
+	}}
+	lw := &stubLeagueReadWriter{}
+	svc := NewSyncService(
+		registryForTest(&stubPlayerReadWriter{}, &stubViewReadWriter{}, lw),
+		up, &fakePlayerUpstream{}, &fakeViewUpstream{},
+	)
+
+	got, err := svc.SyncLeagues(context.Background(), 2026)
+	if err != nil {
+		t.Fatalf("SyncLeagues: %v", err)
+	}
+	if got != 2 || len(lw.saved) != 2 {
+		t.Errorf("count=%d saved=%d, want 2/2", got, len(lw.saved))
+	}
+}
+
+func TestSyncLeagues_NilUpstream(t *testing.T) {
+	// v0.1.0 deployments without a file adapter still work — SyncLeagues
+	// becomes a no-op rather than a hard failure.
+	svc := NewSyncService(
+		registryForTest(&stubPlayerReadWriter{}, &stubViewReadWriter{}, nil),
+		nil, &fakePlayerUpstream{}, &fakeViewUpstream{},
+	)
+
+	got, err := svc.SyncLeagues(context.Background(), 2026)
+	if err != nil {
+		t.Fatalf("SyncLeagues nil upstream: %v", err)
+	}
+	if got != 0 {
+		t.Errorf("nil upstream count = %d, want 0", got)
+	}
+}
+
+func TestSyncLeagues_UpstreamError(t *testing.T) {
+	up := &fakeLeagueUpstream{err: errors.New("boom")}
+	lw := &stubLeagueReadWriter{}
+	svc := NewSyncService(
+		registryForTest(&stubPlayerReadWriter{}, &stubViewReadWriter{}, lw),
+		up, &fakePlayerUpstream{}, &fakeViewUpstream{},
+	)
+
+	if _, err := svc.SyncLeagues(context.Background(), 2026); err == nil {
+		t.Fatal("expected error, got nil")
+	}
+	if len(lw.saved) != 0 {
+		t.Errorf("SaveBatch ran on error; got %d rows", len(lw.saved))
 	}
 }

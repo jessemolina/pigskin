@@ -37,3 +37,9 @@ func (s *Service) List(ctx context.Context, seasonID int) ([]*League, error) {
 func (s *Service) Save(ctx context.Context, l *League) error {
 	return s.repo.Save(ctx, l)
 }
+
+// SaveBatch persists many Leagues in a single transaction — used by
+// SyncService for whole-source ingest passes.
+func (s *Service) SaveBatch(ctx context.Context, ls []*League) error {
+	return s.repo.SaveBatch(ctx, ls)
+}

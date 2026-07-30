@@ -26,14 +26,21 @@ func NewLeagueRepository(db *sql.DB, log *slog.Logger) *LeagueRepository {
 
 // settingsBlob is the JSONB shape used to store LeagueSettings inline on
 // the leagues row. Kept private — external callers use domain types.
+// Version is inlined for forward compatibility; the loader ignores
+// unknown versions rather than failing hard so a rolling schema change
+// can be staged.
 type settingsBlob struct {
-	StatModifiers   map[int]float64 `json:"stat_modifiers,omitempty"`
-	RosterPositions map[string]int  `json:"roster_positions,omitempty"`
+	Version         int                    `json:"version"`
+	Scoring         league.ScoringSettings `json:"scoring"`
+	RosterPositions map[string]int         `json:"roster_positions,omitempty"`
 }
+
+const settingsBlobVersion = 1
 
 func encodeSettings(s league.LeagueSettings) ([]byte, error) {
 	b := settingsBlob{
-		StatModifiers:   s.Scoring.StatModifiers,
+		Version:         settingsBlobVersion,
+		Scoring:         s.Scoring,
 		RosterPositions: s.Roster.Positions,
 	}
 	return json.Marshal(b)
@@ -48,7 +55,7 @@ func decodeSettings(raw []byte) (league.LeagueSettings, error) {
 		return league.LeagueSettings{}, err
 	}
 	return league.LeagueSettings{
-		Scoring: league.ScoringSettings{StatModifiers: b.StatModifiers},
+		Scoring: b.Scoring,
 		Roster:  league.RosterConfig{Positions: b.RosterPositions},
 	}, nil
 }
@@ -135,16 +142,52 @@ func (r *LeagueRepository) List(ctx context.Context, seasonID int) ([]*league.Le
 // Save implements league.Writer. Transactionally upserts the League row,
 // replaces its Teams (delete + insert), and updates LeagueSettings JSONB.
 func (r *LeagueRepository) Save(ctx context.Context, lg *league.League) error {
-	settingsRaw, err := encodeSettings(lg.Settings)
-	if err != nil {
-		return fmt.Errorf("postgres league encode settings: %w", err)
-	}
-
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("postgres league begin tx: %w", err)
 	}
 	defer tx.Rollback()
+
+	if err := r.saveInTx(ctx, tx, lg); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("postgres league commit: %w", err)
+	}
+	return nil
+}
+
+// SaveBatch implements league.Writer. Persists a slice of Leagues in a
+// single transaction — the whole-source sync pattern per ADR-013.
+// Empty slice is a no-op.
+func (r *LeagueRepository) SaveBatch(ctx context.Context, lgs []*league.League) error {
+	if len(lgs) == 0 {
+		return nil
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("postgres league batch begin: %w", err)
+	}
+	defer tx.Rollback()
+
+	for _, lg := range lgs {
+		if err := r.saveInTx(ctx, tx, lg); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("postgres league batch commit: %w", err)
+	}
+	return nil
+}
+
+// saveInTx is the League-aggregate write body reused by Save and
+// SaveBatch. Caller owns tx lifecycle.
+func (r *LeagueRepository) saveInTx(ctx context.Context, tx *sql.Tx, lg *league.League) error {
+	settingsRaw, err := encodeSettings(lg.Settings)
+	if err != nil {
+		return fmt.Errorf("postgres league encode settings: %w", err)
+	}
 
 	const upsertLeague = `
 		INSERT INTO leagues (id, season_id, name, num_teams, current_week, draft_status, settings, last_synced_at)
@@ -183,10 +226,6 @@ func (r *LeagueRepository) Save(ctx context.Context, lg *league.League) error {
 		); err != nil {
 			return fmt.Errorf("postgres league insert team %s: %w", t.ID, err)
 		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("postgres league commit: %w", err)
 	}
 	return nil
 }

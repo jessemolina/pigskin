@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jessemolina/pigskin/internal/domain/league"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
 	"github.com/jessemolina/pigskin/pkg/analytics"
@@ -28,10 +29,12 @@ type AnnotatedView struct {
 }
 
 // RosterConfig captures the fantasy-league shape draftprep needs to
-// compute value-over-replacement. Hand-authored per league until the
-// League adapter unblocks (ADR-008 pending) — parallel to how
-// FratasyRules() and TacosAndCervezaRules() are hand-authored in
-// scoring.go.
+// compute value-over-replacement. Hand-authored per league until this
+// aggregate is also externalized to configs/scoring/*.yaml (parallel
+// to what league.ScoringSettings already receives from the file
+// Upstream). Kept in Go for now because RosterConfig here also carries
+// derived replacement-rank guidance, which is analytics rather than
+// pure config.
 type RosterConfig struct {
 	NumTeams           int
 	StartersByPosition map[player.Position]int
@@ -86,6 +89,20 @@ type BoardOptions struct {
 	// TierBreakThresholdPts sets the projected-points drop that flags a
 	// positional tier cliff. Zero = defaultTierBreakThreshold (20 pts).
 	TierBreakThresholdPts float64
+
+	// LeagueScoping is the League whose scoring rules the board is
+	// rendered under. When nil, the board uses PlayerWeekView's
+	// upstream-computed ProjectedPoints as-is (the FantasyPros PPR
+	// number). When non-nil, follow-up work will recompute
+	// ProjectedPoints via biz.ComputeFantasyPoints over raw projected
+	// stats × LeagueScoping.Settings.Scoring — see the tracking issue
+	// filed with the "scoring config as Upstream" refactor for the
+	// ProjectedPlayerWeek aggregate that unblocks it.
+	//
+	// Wired now so the composition seam is real (BuildBoard already
+	// receives the target league); the recompute becomes an
+	// annotator update on this same code path with no signature churn.
+	LeagueScoping *league.League
 }
 
 // defaultTierBreakThreshold is the projected-points drop that marks a
