@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# scripts/scout — enrich a board CSV with team-context scout grades.
+#
+# Reads a CSV produced by scripts/board (columns include team_ol,
+# team_defense, team_env), joins to a scout team-context JSON, and
+# overwrites the input CSV with populated grade columns.
+#
+# Grade encoding — signed centered ordinal (-2..+2), higher = better
+# fantasy environment for the team's own offensive players:
+#
+#   Elite         → +2
+#   Above Average → +1
+#   Average       →  0
+#   Below Average → -1
+#   Weak          → -2
+#
+# Teams not in the scout data (or "FA" free agents) get blank cells,
+# preserving the "unknown, not zero" semantics from Grade.Ordinal().
+set -euo pipefail
+
+usage() {
+	cat <<EOF
+Usage: $(basename "$0") <csv-path> [context-json-path] [player-tags-json-path]
+
+Positional arguments:
+  csv-path                 Board CSV produced by scripts/board (modified in place).
+  context-json-path        Team-context JSON
+                           (default: data/chatgpt/2026/normalized/team-context.json).
+  player-tags-json-path    Per-player tag lookup JSON
+                           (default: data/chatgpt/2026/normalized/player-tags.json).
+EOF
+	exit 2
+}
+
+if [ $# -lt 1 ] || [ $# -gt 3 ]; then
+	usage
+fi
+
+CSV="$1"
+CTX="${2:-data/chatgpt/2026/normalized/team-context.json}"
+TAGS="${3:-data/chatgpt/2026/normalized/player-tags.json}"
+
+if [ ! -f "$CSV" ]; then
+	echo "ERROR: CSV not found: $CSV" >&2
+	exit 1
+fi
+if [ ! -f "$CTX" ]; then
+	echo "ERROR: team-context not found: $CTX" >&2
+	exit 1
+fi
+if [ ! -f "$TAGS" ]; then
+	echo "ERROR: player-tags not found: $TAGS" >&2
+	exit 1
+fi
+
+# Verify the CSV header carries the expected columns 15/16/17/18 —
+# guards against running against a stale CSV generated before board.go
+# added the team_ol/team_defense/team_env columns.
+EXPECTED_HEADER_15_18="team_ol,team_defense,team_env,scout_tag"
+ACTUAL_HEADER=$(head -1 "$CSV")
+ACTUAL_15_18=$(echo "$ACTUAL_HEADER" | awk -F, '{ print $15","$16","$17","$18 }')
+if [ "$ACTUAL_15_18" != "$EXPECTED_HEADER_15_18" ]; then
+	echo "ERROR: CSV header does not carry the expected enrichment columns." >&2
+	echo "  file:     ${CSV}" >&2
+	echo "  expected: cols 15-18 = ${EXPECTED_HEADER_15_18}" >&2
+	echo "  actual:   cols 15-18 = ${ACTUAL_15_18}" >&2
+	echo "" >&2
+	echo "  Regenerate the CSV via a restarted pigskin (task dev, then scripts/board)." >&2
+	exit 1
+fi
+
+# Flatten team-context.json into TEAM|OL|DEF|ENV lines for awk lookup.
+# Unknown grades emit as empty cells (signed centered has no "unknown"
+# in-range value; blank preserves the sentinel per Grade.Ordinal()).
+grade_map='{"Elite":2,"Above Average":1,"Average":0,"Below Average":-1,"Weak":-2}'
+TEAM_LOOKUP=$(jq -r --argjson gm "$grade_map" '
+  .teams | to_entries[] |
+  .key + "|" +
+    (($gm[.value.team_ol_grade] // "") | tostring) + "|" +
+    (($gm[.value.team_defense_grade] // "") | tostring) + "|" +
+    (($gm[.value.team_fantasy_env_grade] // "") | tostring)
+' "$CTX")
+
+# Flatten player-tags.json into NAME|TAG lines for awk lookup.
+PLAYER_LOOKUP=$(jq -r '
+  .players | to_entries[] |
+  .key + "|" + (.value.tag // "")
+' "$TAGS")
+
+TMP=$(mktemp)
+trap 'rm -f "$TMP"' EXIT
+
+awk -F, -v OFS=, -v team_lookup="$TEAM_LOOKUP" -v player_lookup="$PLAYER_LOOKUP" '
+BEGIN {
+	n = split(team_lookup, lines, "\n")
+	for (i = 1; i <= n; i++) {
+		m = split(lines[i], f, "|")
+		if (m == 4) {
+			OL[f[1]]  = f[2]
+			DEF[f[1]] = f[3]
+			ENV[f[1]] = f[4]
+		}
+	}
+	n = split(player_lookup, lines, "\n")
+	for (i = 1; i <= n; i++) {
+		m = split(lines[i], f, "|")
+		if (m == 2 && f[2] != "") {
+			TAG[f[1]] = f[2]
+		}
+	}
+}
+NR == 1 { print; next }
+{
+	team = $3
+	if (team in OL) {
+		$15 = OL[team]
+		$16 = DEF[team]
+		$17 = ENV[team]
+	} else {
+		$15 = ""
+		$16 = ""
+		$17 = ""
+	}
+	name = $1
+	if (name in TAG) {
+		$18 = TAG[name]
+	} else {
+		$18 = ""
+	}
+	print
+}
+' "$CSV" >"$TMP"
+
+mv "$TMP" "$CSV"
+
+team_filled=$(tail -n +2 "$CSV" | awk -F, '$15 != "" { c++ } END { print c+0 }')
+tag_filled=$(tail -n +2 "$CSV" | awk -F, '$18 != "" { c++ } END { print c+0 }')
+total=$(tail -n +2 "$CSV" | wc -l | tr -d ' ')
+printf '  %-40s team-context %d/%d, scout-tag %d/%d\n' \
+	"${CSV##*/}" "$team_filled" "$total" "$tag_filled" "$total"

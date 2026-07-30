@@ -21,9 +21,10 @@ When 2+ players are similarly valued at step 5:
 2. **VOR.** Higher `VOR` column wins.
 3. **Tier gap.** Which player is closest to a tier cliff behind them? Take the one whose tier is about to drop.
 4. **ADP value.** Higher `adp_delta` (more positive) wins — market is undervaluing them.
-5. **Scout tag** (hand-written column). Breakout > Solid > Concern > Avoid. Break ties toward Breakout.
-6. **Bye compatibility.** Choose the player whose bye adds least to your current bye-clustering count.
-7. **Coin flip.** Genuinely — if all above are equal, don't overthink it. Take the one you like.
+5. **Team-context sum.** `team_ol + team_defense + team_env` — higher wins. Positive = advantage environment; negative = drag. Blank cells = unknown, treat as 0 for the sum. Weight by position: RB → OL + defense dominate; WR → env dominates; TE → all three.
+6. **Scout tag** (auto-populated from scouts). Breakout > Solid > Concern > Avoid. Break ties toward Breakout; blank tag = uncatalogued, treat as neutral.
+7. **Bye compatibility.** Choose the player whose bye adds least to your current bye-clustering count.
+8. **Coin flip.** Genuinely — if all above are equal, don't overthink it. Take the one you like.
 
 ## Position-of-need matrix
 
@@ -99,22 +100,29 @@ Rounds 12+ — target from this list rather than best-available.
 
 ---
 
-## Printed board legend
+## Printed board legend — quick lookup
 
-Columns you'll see in the CSV, ordered as they'll print:
+Full column reference: **[board.md](./board.md)** (print alongside this sheet).
 
-| Column | What it means |
+Ordered as they'll print in the CSV:
+
+| Column | 30-second read |
 |---|---|
-| `full_name` | Player name |
-| `position` | QB/RB/WR/TE/K/DEF |
-| `nfl_team` | Team abbreviation |
-| `bye_week` | 1–18 |
-| `injury_status` | healthy/questionable/doubtful/out |
-| `rank_ecr` | Expert consensus rank *within position* |
-| `position_rank` | Same as rank_ecr for QB/K/DEF; positional rank for RB/WR/TE |
-| `adp` | Average draft position (cross-positional; the true "board" sort) |
-| `adp_delta` | `rank_ecr − adp`; positive = value |
-| `numeric_tier` | Positional tier (1 = best, higher = worse) |
-| `projected_points` | FantasyPros full-season projection under PPR |
-| `vor` | Projected points above replacement (Fratasy 12-team) |
-| `scout_tag` | Hand-written — Breakout / Solid / Concern / Avoid |
+| `full_name`, `position`, `nfl_team` | Identity |
+| `bye_week` | Cross-check bye tally on p.1 |
+| `injury_status` | Anything past `healthy` = discount |
+| `rank_ecr` | Rank within siloed list (QB/K/DEF) or flex-composite (RB/WR/TE) — **do NOT compare QB rank_ecr to RB rank_ecr** |
+| `position_rank` | 1-indexed within position (RB1, WR12) |
+| `adp` | Average draft position, cross-positional. Sort key for overall board |
+| `adp_delta` | `adp − rank_ecr`; **positive = value pick** (market lets slide). RB/WR/TE elites show negative — that's the flex-composite quirk, not a reach |
+| `numeric_tier` | 1 = elite tier at position; higher = worse |
+| `projected_points` | Full-season PPR projection |
+| `vor` | Points above replacement (QB12/RB30/WR30/TE15/K12/DEF12) — **the cross-position tiebreaker** |
+| `tier_break` | `true` = last player at this tier before a ≥20-pt drop; act if position of need |
+| `tier_break_pts` | Magnitude of the drop; 40+ = meaningful cliff |
+| `team_ol` | Signed -2..+2 (0 = Average, +2 = Elite, blank = no scout data). Weighted heavily for RBs and TEs |
+| `team_defense` | Signed -2..+2. Strong defense (+1/+2) = fantasy-friendly game scripts for THIS team's own offense; also a direct read on D/ST value |
+| `team_env` | Signed -2..+2. Composite offensive-environment grade. Strongest for TE and mid-tier WR value |
+| `scout_tag` | Auto-populated from scouts: `Breakout` / `Solid` / `Concern` / `Avoid`. Blank = not scouted (deep bench). See [scouts.md](./scouts.md) for the fuller commentary |
+
+**When a column reads ambiguously at the table, flip to board.md.**

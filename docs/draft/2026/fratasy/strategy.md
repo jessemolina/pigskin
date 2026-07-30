@@ -70,17 +70,19 @@ Read from the CSV's `numeric_tier` and `position_rank` columns. Rules:
 
 ## ADP-value cutoffs
 
-Read from the CSV's `adp_delta` column (`= rank_ecr - adp`, positive = value pick).
+Read from the CSV's `adp_delta` column (`= adp - rank_ecr`, **positive = value pick**: market lets them slide past their consensus rank).
 
 | adp_delta | Meaning | Action |
 |---|---|---|
-| `> +10` | ECR rates them 10+ spots better than the market | Strong take — market is sleeping |
+| `> +10` | Market lets them slide 10+ spots past their rank | Strong take — market is sleeping |
 | `+3 to +10` | Modest value | Take if position of need |
 | `-3 to +3` | Fair | Standard evaluation |
-| `-3 to -10` | Reach | Only if tier is about to drop |
+| `-10 to -3` | Reach | Only if tier is about to drop |
 | `< -10` | Overreach | Skip unless the last player in a scarce tier |
 
 Suggested override: **never take a `< -15` unless it's a positional-scarcity-mandated pick.**
+
+**Caveat on scale**: FantasyPros publishes `rank_ecr` per-position for QB/K/DEF (siloed lists starting at 1) and as a cross-position skill-flex composite for RB/WR/TE. This means an elite RB like Bijan (ADP 1.75, flex-rank 12) will look like a "reach" (`adp_delta = -10.25`) even though she's clearly a first-round pick. **Use `adp_delta` for comparison within a position category, not across.**
 
 ## Bye-week clustering rules
 

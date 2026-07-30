@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# scripts/board — dump a printable draft-board CSV set from the running
+# pigskin service.
+#
+# Writes:
+#   data/draft/{year}/{league}/board.csv       -- overall board (drafted-only, sorted by ADP)
+#   data/draft/{year}/{league}/board-{POS}.csv -- per-position boards (QB/RB/WR/TE/K/DEF)
+#
+# Overwrites on each run. The data/ tree is gitignored.
+#
+# After each dump the sibling script scripts/scout is invoked to
+# enrich the CSV with team-context grade columns from
+# data/chatgpt/2026/normalized/team-context.json (signed centered
+# -2..+2 per Grade.Ordinal). Absent scout data → blank cells.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+usage() {
+	cat <<EOF
+Usage: $(basename "$0") <year> <league> [format]
+
+Positional arguments:
+  year     e.g. 2026
+  league   short slug used for the output directory + response scope (e.g. fratasy)
+  format   scoring format for FantasyPros (default: ppr; also half_ppr, standard)
+
+Environment:
+  PIGSKIN_REST_URL   base URL of the running pigskin service
+                     (default: http://localhost:8080)
+EOF
+	exit 2
+}
+
+if [ $# -lt 2 ] || [ $# -gt 3 ]; then
+	usage
+fi
+
+YEAR="$1"
+LEAGUE="$2"
+FORMAT="${3:-ppr}"
+BASE="${PIGSKIN_REST_URL:-http://localhost:8080}"
+OUT="data/draft/${YEAR}/${LEAGUE}"
+
+# Pre-flight — confirm pigskin is up and the board endpoint responds.
+# max_rank=1 keeps the payload trivially small.
+if ! curl -fsS -o /dev/null \
+	"${BASE}/admin/board.csv?scope=preflight&format=${FORMAT}&max_rank=1"; then
+	echo "ERROR: pigskin not reachable at ${BASE}." >&2
+	echo "  Start it with 'task dev', or override the base URL:" >&2
+	echo "  PIGSKIN_REST_URL=http://... $(basename "$0") ${YEAR} ${LEAGUE} ${FORMAT}" >&2
+	exit 1
+fi
+
+mkdir -p "${OUT}"
+
+dump() {
+	local label="$1" out="$2" query="$3"
+	curl -fsS -o "${out}" "${BASE}/admin/board.csv?${query}"
+	local rows
+	rows=$(($(wc -l <"${out}") - 1)) # subtract header
+	printf '  %-24s %s (%d rows)\n' "${label}" "${out}" "${rows}"
+}
+
+echo "==> Overall board — sorted by ADP, drafted-only"
+dump "overall" "${OUT}/board.csv" "scope=${LEAGUE}&format=${FORMAT}"
+
+echo "==> Per-position boards — sorted by RankECR"
+for pos in QB RB WR TE K DEF; do
+	dump "${pos}" "${OUT}/board-${pos}.csv" \
+		"scope=${LEAGUE}-${pos}&format=${FORMAT}&positions=${pos}&sort=rank"
+done
+
+echo ""
+echo "==> Enriching with team-context scout grades"
+"${SCRIPT_DIR}/scout" "${OUT}/board.csv"
+for pos in QB RB WR TE K DEF; do
+	"${SCRIPT_DIR}/scout" "${OUT}/board-${pos}.csv"
+done
+
+echo ""
+echo "Done. Print-ready CSVs under ${OUT}/"

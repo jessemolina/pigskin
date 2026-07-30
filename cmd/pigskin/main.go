@@ -176,7 +176,6 @@ func main() {
 		playerweekview.NewService(postgresdata.NewPlayerWeekViewRepository(db, log)),
 		playerweekstat.NewService(postgresdata.NewPlayerWeekStatRepository(db, log)),
 	)
-	_ = registry
 	log.Info("biz registry composed", "aggregates", 7)
 
 	// Yahoo client construction is pure — no I/O. Connect fires during the
@@ -229,7 +228,7 @@ func main() {
 	restServer := webrest.NewServer(log).
 		WithName("rest").
 		WithPort(conf.REST.Port).
-		Register(admin.NewService(syncSvc, log, conf.Sync.Season, conf.Sync.Week))
+		Register(admin.NewService(syncSvc, registry, log, conf.Sync.Season, conf.Sync.Week))
 
 	// Closers run in reverse registration order during shutdown. pg closes
 	// before the telemetry provider so DB spans can still be flushed while
