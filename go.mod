@@ -3,6 +3,7 @@ module github.com/jessemolina/pigskin
 go 1.26.1
 
 require (
+	connectrpc.com/connect v1.20.0
 	github.com/gin-gonic/gin v1.10.1
 	github.com/google/uuid v1.6.0
 	github.com/mentaurolabs/go-app v0.1.0-alpha.2
@@ -13,6 +14,7 @@ require (
 	github.com/mentaurolabs/go-telemetry v0.3.0-alpha.2
 	github.com/mentaurolabs/go-web v0.4.0-alpha.5
 	golang.org/x/oauth2 v0.36.0
+	google.golang.org/protobuf v1.36.11
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -74,5 +76,4 @@ require (
 	google.golang.org/genproto/googleapis/api v0.0.0-20260526163538-3dc84a4a5aaa // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260526163538-3dc84a4a5aaa // indirect
 	google.golang.org/grpc v1.81.1 // indirect
-	google.golang.org/protobuf v1.36.11 // indirect
 )

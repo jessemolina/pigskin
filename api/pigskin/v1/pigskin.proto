@@ -1,0 +1,314 @@
+syntax = "proto3";
+
+package pigskin.v1;
+
+option go_package = "github.com/jessemolina/pigskin/pkg/pigskinv1;pigskinv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ---------------------------------------------------------------------
+// Health
+// ---------------------------------------------------------------------
+
+// HealthService is the liveness surface. Safe target for uptime probes;
+// does not touch dependencies.
+service HealthService {
+  rpc CheckHealth(CheckHealthRequest) returns (CheckHealthResponse);
+}
+
+message CheckHealthRequest {}
+
+message CheckHealthResponse {
+  // Static "ok" — presence is the signal.
+  string status = 1;
+
+  // API contract version served by this endpoint.
+  string version = 2;
+}
+
+// ---------------------------------------------------------------------
+// Leagues
+// ---------------------------------------------------------------------
+
+// LeaguesService surfaces league configuration — scoring rules, roster
+// shape, metadata. Populated by the file-backed sync per ADR-014.
+service LeaguesService {
+  // List every league in the active season. Returns briefs; use
+  // GetLeague for full scoring settings.
+  rpc ListLeagues(ListLeaguesRequest) returns (ListLeaguesResponse);
+
+  // Fetch one league with settings.scoring inline — the ADR-014 payoff
+  // surface. A frontend renders a league's rules in one round trip.
+  rpc GetLeague(GetLeagueRequest) returns (GetLeagueResponse);
+}
+
+message ListLeaguesRequest {
+  // NFL season (e.g., 2026). Zero means "the operator default set at
+  // service startup" (PIGSKIN_SYNC_SEASON).
+  int32 season_id = 1;
+}
+
+message ListLeaguesResponse {
+  repeated LeagueBrief leagues = 1;
+}
+
+message GetLeagueRequest {
+  // Canonical league UUID as string.
+  string id = 1;
+}
+
+message GetLeagueResponse {
+  LeagueDetail league = 1;
+}
+
+// DraftStatus is the lifecycle of the league's draft.
+enum DraftStatus {
+  DRAFT_STATUS_UNSPECIFIED = 0;
+  DRAFT_STATUS_PREDRAFT = 1;
+  DRAFT_STATUS_IN_PROGRESS = 2;
+  DRAFT_STATUS_COMPLETE = 3;
+}
+
+// LeagueBrief is the summary shape returned in list responses. Omits
+// settings to keep list payloads lean.
+message LeagueBrief {
+  // Canonical league UUID as string.
+  string id = 1;
+
+  // Human-readable league name.
+  string name = 2;
+
+  // NFL season this league belongs to.
+  int32 season_id = 3;
+
+  // Number of teams in the league.
+  int32 num_teams = 4;
+
+  // Current NFL week. 0 = preseason.
+  int32 current_week = 5;
+
+  DraftStatus draft_status = 6;
+
+  // When the league row was last written by the sync pipeline.
+  google.protobuf.Timestamp last_synced_at = 7;
+}
+
+// LeagueDetail extends LeagueBrief with full settings inline.
+message LeagueDetail {
+  LeagueBrief brief = 1;
+  LeagueSettings settings = 2;
+}
+
+// LeagueSettings carries the source-neutral scoring configuration + roster
+// shape per ADR-014.
+message LeagueSettings {
+  ScoringSettings scoring = 1;
+
+  // Slot → count map. Keys are lineup slot codes (QB, RB, WR, TE, FLEX,
+  // K, DEF, IDP, BN, IR). Values are the number of that slot per team.
+  map<string, int32> roster = 2;
+}
+
+// ---------------------------------------------------------------------
+// Scoring — one nested block per dimension
+// ---------------------------------------------------------------------
+
+// ScoringSettings is the source-neutral scoring configuration for a
+// league. Each dimension (passing/rushing/receiving/misc/kicking/defense)
+// carries per-event rates plus bracket tables for yardage-threshold and
+// points-allowed bonuses. Zero-valued fields contribute zero — a
+// conventional PPR ruleset simply leaves explosive-play and yardage-
+// bonus tables empty.
+message ScoringSettings {
+  PassingScoring passing = 1;
+  RushingScoring rushing = 2;
+  ReceivingScoring receiving = 3;
+  MiscScoring misc = 4;
+  KickingScoring kicking = 5;
+  DefenseScoring defense = 6;
+}
+
+message PassingScoring {
+  double per_yard = 1;
+  double per_td = 2;
+  double per_int = 3;
+
+  // Threshold-driven flat bonuses (e.g., Yahoo 400+ pass yd game).
+  repeated Bracket yardage_bonuses = 4;
+
+  // Explosive-play flat bonus per 40+ yard pass TD.
+  double per_40_yard_td = 5;
+}
+
+message RushingScoring {
+  double per_yard = 1;
+  double per_td = 2;
+  repeated Bracket yardage_bonuses = 3;
+  double per_40_yard_td = 4;
+
+  // Non-TD explosive-play bonus per 40+ yard run.
+  double per_40_yard_play = 5;
+}
+
+message ReceivingScoring {
+  double per_yard = 1;
+  double per_td = 2;
+
+  // 1.0 = full PPR, 0.5 = half PPR, 0 = standard.
+  double per_reception = 3;
+
+  repeated Bracket yardage_bonuses = 4;
+  double per_40_yard_td = 5;
+  double per_40_yard_play = 6;
+}
+
+message MiscScoring {
+  double per_fumble_lost = 1;
+  double per_two_point_conversion = 2;
+}
+
+message KickingScoring {
+  double per_xp = 1;
+  double per_fg_0_39 = 2;
+  double per_fg_40_49 = 3;
+  double per_fg_50_plus = 4;
+}
+
+message DefenseScoring {
+  double per_sack = 1;
+  double per_int = 2;
+  double per_fum_rec = 3;
+  double per_defensive_td = 4;
+  double per_safety = 5;
+
+  // Points-allowed bracket table — descending point awards as opponent
+  // scoring grows. Applied only to defensive rows; the highest-threshold
+  // bracket whose threshold ≤ points_allowed is selected.
+  repeated Bracket points_allowed = 6;
+}
+
+// Bracket is a threshold-driven flat bonus, applied when the observed
+// value is >= threshold.
+message Bracket {
+  int32 threshold = 1;
+  double points = 2;
+}
+
+// ---------------------------------------------------------------------
+// Boards
+// ---------------------------------------------------------------------
+
+// BoardsService serves the ranked draft-decision board — available
+// players decorated with VOR, tier cliff, and value/reach signals,
+// scoped to a league's scoring rules.
+service BoardsService {
+  rpc GetBoard(GetBoardRequest) returns (GetBoardResponse);
+}
+
+// ScoringFormat picks the FantasyPros scoring format used for the
+// underlying rankings/projections.
+enum ScoringFormat {
+  SCORING_FORMAT_UNSPECIFIED = 0;
+  SCORING_FORMAT_PPR = 1;
+  SCORING_FORMAT_HALF = 2;
+  SCORING_FORMAT_STANDARD = 3;
+}
+
+// Sort picks the row ordering.
+enum Sort {
+  SORT_UNSPECIFIED = 0;
+  SORT_ADP = 1;         // ADP ascending; undrafted rows to the end
+  SORT_RANK_ECR = 2;    // rank_ecr ascending
+  SORT_PROJECTED_POINTS = 3;
+  SORT_VOR = 4;
+}
+
+message GetBoardRequest {
+  // League source key (tacos, fratasy) or free-form filename tag.
+  // Known league scopes populate meta.league in the response.
+  string scope = 1;
+
+  ScoringFormat format = 2;
+
+  // Comma-separated position filter would be repeated in RPC form.
+  // Empty = all positions.
+  repeated string positions = 3;
+
+  // Cap on rank_ecr — omit rows whose expert rank exceeds this.
+  // Zero = no cap.
+  double max_rank = 4;
+
+  Sort sort = 5;
+
+  // When true, rows with adp == 0 (undrafted deep bench) are included.
+  bool include_undrafted = 6;
+}
+
+message GetBoardResponse {
+  BoardMeta meta = 1;
+  repeated BoardRow rows = 2;
+}
+
+message BoardMeta {
+  // The scope value that produced this board.
+  string scope = 1;
+
+  int32 season_id = 2;
+  int32 week = 3;
+  ScoringFormat format = 4;
+
+  // Count of rows[] returned.
+  int32 rows = 5;
+
+  // Populated when scope resolves to a known league (tacos, fratasy).
+  // Absent for filename-tag scopes.
+  LeagueBrief league = 6;
+}
+
+message BoardRow {
+  string player_id = 1;
+  string full_name = 2;
+
+  // Position (QB, RB, WR, TE, K, DEF, IDP).
+  string position = 3;
+
+  // NFL team abbreviation (e.g., DET, ATL).
+  string nfl_team = 4;
+
+  // Bye week; zero (or omitted) for DST rows.
+  int32 bye_week = 5;
+
+  // Injury designation; empty if none.
+  string injury_status = 6;
+
+  // FantasyPros expert-consensus rank.
+  double rank_ecr = 7;
+
+  // 1-indexed positional rank.
+  int32 position_rank = 8;
+
+  // Average draft position.
+  double adp = 9;
+
+  // ADP - rank_ecr. Positive = value pick (market lets them slide);
+  // negative = reach (market drafts them earlier than their rank).
+  double adp_delta = 10;
+
+  // Positional tier from FantasyPros.
+  int32 numeric_tier = 11;
+
+  // Season projected points. Today reflects FantasyPros' PPR compute;
+  // league-scoped compute (issue #58) will make this league-differentiated.
+  double projected_points = 12;
+
+  // Value over replacement — projected_points minus the smoothed
+  // replacement projection for the position.
+  double vor = 13;
+
+  // True when the next player in the same position sits behind a
+  // projected-points cliff.
+  bool tier_break = 14;
+
+  // Magnitude of the cliff drop; zero when tier_break is false.
+  double tier_break_pts = 15;
+}

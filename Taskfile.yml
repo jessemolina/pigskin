@@ -45,8 +45,8 @@ tasks:
   # ─────────────────────────────────────────────────────────
 
   verify:
-    desc: Run all static checks (lint + test + build).
-    deps: [verify:lint, verify:test, verify:build]
+    desc: Run all static checks (lint + test + build + proto + openapi).
+    deps: [verify:lint, verify:test, verify:build, verify:proto, verify:openapi]
 
   verify:lint:
     desc: go vet across the module.
@@ -62,6 +62,44 @@ tasks:
     desc: Compile-only check across the module (no binary output).
     cmds:
       - go build ./...
+
+  verify:proto:
+    desc: Lint the proto contract (api/pigskin/v1/*.proto).
+    sources:
+      - api/pigskin/v1/*.proto
+      - buf.yaml
+    cmds:
+      - buf lint
+
+  verify:openapi:
+    desc: Lint the hand-authored OpenAPI contract describing the current Gin v1 handlers.
+    sources:
+      - api/pigskin/v1/openapi.yaml
+      - redocly.yaml
+    cmds:
+      - npx --yes @redocly/cli@latest lint api/pigskin/v1/openapi.yaml
+
+  # ─────────────────────────────────────────────────────────
+  # GENERATE — derived sources from templates
+  # ─────────────────────────────────────────────────────────
+
+  generate:
+    desc: Regenerate all derived sources (proto → Go types + Connect handlers).
+    aliases: [gen]
+    deps: [generate:proto]
+
+  generate:proto:
+    desc: Regenerate Go types + Connect handlers from api/pigskin/v1/*.proto.
+    aliases: [proto]
+    sources:
+      - api/pigskin/v1/*.proto
+      - buf.yaml
+      - buf.gen.yaml
+    generates:
+      - pkg/pigskinv1/*.pb.go
+      - pkg/pigskinv1/pigskinv1connect/*.connect.go
+    cmds:
+      - buf generate
 
   # ─────────────────────────────────────────────────────────
   # BUILD

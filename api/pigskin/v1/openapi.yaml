@@ -1,0 +1,731 @@
+openapi: 3.1.0
+
+info:
+  title: pigskin v1 API
+  version: 0.1.0
+  summary: Public read-side JSON contract for pigskin.
+  description: |
+    pigskin's versioned read-side JSON API. Stable within v1; additive
+    changes (new endpoints, new fields) are safe; breaking changes wait
+    for v2.
+
+    v1 is read-only by convention. Operator-triggered mutations (POST
+    /admin/sync*, GET /admin/board.csv) live under `/admin/*` — those
+    endpoints are unversioned and intentionally excluded from this
+    contract per ADR-004.
+
+    ## Design vocabulary
+
+    Names in this contract mirror pigskin's domain vocabulary — League,
+    ScoringSettings, PlayerWeekView, AnnotatedView. See
+    `docs/design/ontology.md` for the aggregate map.
+
+    ## Contract format
+
+    OpenAPI 3.1 is the current source of truth. See `docs/api/README.md`
+    for the proto positioning note — when a second typed consumer beyond
+    the mobile app arrives, the contract may migrate to
+    `api/pigskin/v1/*.proto` per the `dot-claude/rules/service/service.md`
+    workspace shape, with OpenAPI regenerated as an output artifact.
+
+  contact:
+    name: pigskin
+    url: https://github.com/jessemolina/pigskin
+  license:
+    name: MIT
+    identifier: MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Local dev
+
+tags:
+  - name: health
+    description: Liveness signal; safe for uptime probes.
+  - name: leagues
+    description: League configuration — scoring rules, roster shape, metadata. Populated by `POST /admin/sync/leagues`.
+  - name: boards
+    description: Draft-decision board — ranked available players with derived value/tier/VOR signals, scoped to a league.
+
+paths:
+  /v1/healthz:
+    get:
+      operationId: healthz
+      tags: [health]
+      summary: Liveness check.
+      description: |
+        Emits a static payload identifying the API version. Does not touch
+        dependencies (no database, no external services). Suitable target
+        for uptime probes and mount checks.
+      responses:
+        '200':
+          description: Service is live.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: ok
+                version: v1
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/leagues:
+    get:
+      operationId: listLeagues
+      tags: [leagues]
+      summary: List leagues for the active season.
+      description: |
+        Returns a brief for every league the service knows about, in the
+        active season. Briefs omit `settings` to keep the response lean —
+        use `GET /v1/leagues/{id}` to fetch full scoring configuration.
+        Empty result returns `{"leagues": []}` rather than null.
+      responses:
+        '200':
+          description: League list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaguesListResponse'
+              example:
+                leagues:
+                  - id: 9fb2ebd6-92c0-5863-97c4-1543542ecd18
+                    name: Fratasy League
+                    season_id: 2026
+                    num_teams: 12
+                    current_week: 0
+                    draft_status: predraft
+                    last_synced_at: 2026-07-30T17:36:12Z
+                  - id: c7e86558-3817-5c9f-81ab-408dc3f43d5d
+                    name: Tacos & Cerveza
+                    season_id: 2026
+                    num_teams: 12
+                    current_week: 0
+                    draft_status: predraft
+                    last_synced_at: 2026-07-30T17:36:12Z
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/leagues/{id}:
+    get:
+      operationId: getLeague
+      tags: [leagues]
+      summary: Fetch one league with full scoring settings inline.
+      description: |
+        Returns a league's full aggregate — brief metadata plus
+        `settings.scoring` (nested by scoring dimension) and
+        `settings.roster` (slot → count map). This is the payoff surface
+        of ADR-014 — a frontend renders a league's rules in one round
+        trip, no biz-layer translation.
+      parameters:
+        - $ref: '#/components/parameters/LeagueId'
+      responses:
+        '200':
+          description: League with full settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeagueDetail'
+              example:
+                id: c7e86558-3817-5c9f-81ab-408dc3f43d5d
+                name: Tacos & Cerveza
+                season_id: 2026
+                num_teams: 12
+                current_week: 0
+                draft_status: predraft
+                last_synced_at: 2026-07-30T17:36:12Z
+                settings:
+                  scoring:
+                    passing:
+                      per_yard: 0.04
+                      per_td: 6
+                      per_int: -2
+                      yardage_bonuses:
+                        - { threshold: 400, points: 3 }
+                      per_40_yard_td: 3
+                    rushing:
+                      per_yard: 0.125
+                      per_td: 6
+                      yardage_bonuses:
+                        - { threshold: 125, points: 3 }
+                      per_40_yard_td: 3
+                      per_40_yard_play: 2
+                    receiving:
+                      per_yard: 0.06666666667
+                      per_td: 6
+                      per_reception: 1
+                      yardage_bonuses:
+                        - { threshold: 145, points: 3 }
+                      per_40_yard_td: 3
+                      per_40_yard_play: 1
+                    misc:
+                      per_fumble_lost: -2
+                      per_two_point_conversion: 2
+                    kicking:
+                      per_xp: 1
+                      per_fg_0_39: 3
+                      per_fg_40_49: 4
+                      per_fg_50_plus: 5
+                    defense:
+                      per_sack: 1
+                      per_int: 2
+                      per_fum_rec: 2
+                      per_defensive_td: 6
+                      per_safety: 2
+                      points_allowed:
+                        - { threshold: 0, points: 18 }
+                        - { threshold: 1, points: 15 }
+                        - { threshold: 7, points: 10 }
+                        - { threshold: 14, points: 6 }
+                        - { threshold: 21, points: 4 }
+                        - { threshold: 28, points: 3 }
+                        - { threshold: 35, points: 2 }
+                  roster:
+                    QB: 1
+                    RB: 2
+                    WR: 2
+                    TE: 1
+                    FLEX: 1
+                    K: 1
+                    DEF: 1
+                    IDP: 1
+                    BN: 6
+                    IR: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/boards/{scope}:
+    get:
+      operationId: getBoard
+      tags: [boards]
+      summary: Ranked draft board scoped to a league.
+      description: |
+        Returns a decorated player list ranked for draft decisions.
+        Scope resolves to a persisted league when it names a known
+        source key (`tacos`, `fratasy`); other scopes fall through as
+        filename tags with no `meta.league` populated. Rows carry
+        derived signals — `vor` (value over replacement), `adp_delta`
+        (positive = value pick), `tier_break` + `tier_break_pts`
+        (positional cliff flag) — that clients render into the fit
+        line or recommendation ordering.
+
+        Float fields are rounded to two decimals at the wire boundary.
+      parameters:
+        - $ref: '#/components/parameters/BoardScope'
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/Positions'
+        - $ref: '#/components/parameters/MaxRank'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/IncludeUndrafted'
+      responses:
+        '200':
+          description: Board response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardResponse'
+              example:
+                meta:
+                  scope: tacos
+                  season_id: 2026
+                  week: 0
+                  format: ppr
+                  rows: 85
+                  league:
+                    id: c7e86558-3817-5c9f-81ab-408dc3f43d5d
+                    name: Tacos & Cerveza
+                    season_id: 2026
+                    num_teams: 12
+                    current_week: 0
+                    draft_status: predraft
+                    last_synced_at: 2026-07-30T17:36:12Z
+                rows:
+                  - player_id: 09180d5a-f471-4684-8b6e-7e867a5cd67e
+                    full_name: Jahmyr Gibbs
+                    position: RB
+                    nfl_team: DET
+                    bye_week: 6
+                    rank_ecr: 9
+                    position_rank: 1
+                    adp: 1.25
+                    adp_delta: -7.75
+                    numeric_tier: 2
+                    projected_points: 372.46
+                    vor: 95.62
+                    tier_break: false
+                  - player_id: c3da5544-68b4-403b-b808-b6b14dedad08
+                    full_name: Bijan Robinson
+                    position: RB
+                    nfl_team: ATL
+                    bye_week: 11
+                    rank_ecr: 12
+                    position_rank: 2
+                    adp: 1.75
+                    adp_delta: -10.25
+                    numeric_tier: 2
+                    projected_points: 369.88
+                    vor: 93.04
+                    tier_break: true
+                    tier_break_pts: 36.15
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: |
+            Scope names a known league that has not been synced. Run
+            `POST /admin/sync/leagues` first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: 'scope "tacos": league not synced — run POST /admin/sync/leagues first'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+
+  parameters:
+
+    LeagueId:
+      name: id
+      in: path
+      required: true
+      description: Canonical league UUID.
+      schema:
+        type: string
+        format: uuid
+      example: c7e86558-3817-5c9f-81ab-408dc3f43d5d
+
+    BoardScope:
+      name: scope
+      in: path
+      required: true
+      description: |
+        League source key (`tacos`, `fratasy`) or free-form filename
+        tag (`board`). Known league scopes populate `meta.league` in
+        the response.
+      schema:
+        type: string
+      example: tacos
+
+    Format:
+      name: format
+      in: query
+      required: false
+      description: FantasyPros scoring format used for the underlying rankings/projections.
+      schema:
+        type: string
+        enum: [ppr, half, std]
+        default: ppr
+
+    Positions:
+      name: positions
+      in: query
+      required: false
+      description: Comma-separated position filter. Empty = all positions.
+      schema:
+        type: string
+      examples:
+        skill-only:
+          value: RB,WR,TE
+        rbs-only:
+          value: RB
+
+    MaxRank:
+      name: max_rank
+      in: query
+      required: false
+      description: Cap on `rank_ecr` — omit rows whose expert rank exceeds this. Default = no cap.
+      schema:
+        type: number
+        format: double
+        minimum: 0
+      example: 30
+
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: Row ordering. `adp` (default) sorts undrafted rows to the end.
+      schema:
+        type: string
+        enum: [adp, rank, ecr, rank_ecr, proj, projected, projected_points, vor]
+        default: adp
+
+    IncludeUndrafted:
+      name: include_undrafted
+      in: query
+      required: false
+      description: When `true`, rows with `adp == 0` (undrafted deep bench) are included.
+      schema:
+        type: boolean
+        default: false
+
+  responses:
+
+    BadRequest:
+      description: Client error — malformed input.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: 'id: invalid uuid'
+
+    NotFound:
+      description: Requested resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: league not found
+
+    InternalError:
+      description: Server error — the request could not be completed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+
+    HealthResponse:
+      type: object
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+          description: Static "ok" — presence is the signal.
+        version:
+          type: string
+          enum: [v1]
+          description: API contract version served by this endpoint.
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Human-readable error summary.
+
+    # ─── Leagues ─────────────────────────────────────────────────────────
+
+    LeaguesListResponse:
+      type: object
+      required: [leagues]
+      properties:
+        leagues:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeagueBrief'
+
+    LeagueBrief:
+      type: object
+      required: [id, name, season_id, num_teams, current_week, draft_status, last_synced_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Canonical league UUID.
+        name:
+          type: string
+          description: Human-readable league name.
+          examples: [Tacos & Cerveza, Fratasy League]
+        season_id:
+          type: integer
+          description: NFL season this league belongs to (e.g., 2026).
+        num_teams:
+          type: integer
+          description: Number of teams in the league.
+        current_week:
+          type: integer
+          description: Current NFL week for the league. 0 = preseason.
+        draft_status:
+          type: string
+          enum: [predraft, in_progress, complete]
+          description: Lifecycle of the league's draft.
+        last_synced_at:
+          type: string
+          format: date-time
+          description: When the league row was last written by the sync pipeline.
+
+    LeagueDetail:
+      allOf:
+        - $ref: '#/components/schemas/LeagueBrief'
+        - type: object
+          required: [settings]
+          properties:
+            settings:
+              $ref: '#/components/schemas/LeagueSettings'
+
+    LeagueSettings:
+      type: object
+      required: [scoring, roster]
+      properties:
+        scoring:
+          $ref: '#/components/schemas/ScoringSettings'
+        roster:
+          type: object
+          description: |
+            Slot → count map. Keys are lineup slot codes (QB, RB, WR, TE,
+            FLEX, K, DEF, IDP, BN, IR). Values are the number of that
+            slot on a team's roster.
+          additionalProperties:
+            type: integer
+            minimum: 0
+
+    # ─── Scoring — one nested block per dimension ────────────────────────
+
+    ScoringSettings:
+      type: object
+      required: [passing, rushing, receiving, misc, kicking, defense]
+      description: |
+        Source-neutral scoring configuration for a league. Each dimension
+        (passing/rushing/receiving/misc/kicking/defense) carries per-event
+        rates plus bracket tables for yardage-threshold and points-allowed
+        bonuses. Zero-valued fields contribute zero — a conventional PPR
+        ruleset simply leaves explosive-play and yardage-bonus tables
+        empty.
+      properties:
+        passing:
+          $ref: '#/components/schemas/PassingScoring'
+        rushing:
+          $ref: '#/components/schemas/RushingScoring'
+        receiving:
+          $ref: '#/components/schemas/ReceivingScoring'
+        misc:
+          $ref: '#/components/schemas/MiscScoring'
+        kicking:
+          $ref: '#/components/schemas/KickingScoring'
+        defense:
+          $ref: '#/components/schemas/DefenseScoring'
+
+    PassingScoring:
+      type: object
+      required: [per_yard, per_td, per_int, yardage_bonuses, per_40_yard_td]
+      properties:
+        per_yard:
+          type: number
+          description: Points per passing yard (e.g., 0.04 = 1 pt per 25 yd).
+        per_td:
+          type: number
+          description: Points per passing TD (e.g., 4 standard, 6 in six-point leagues).
+        per_int:
+          type: number
+          description: Points per interception thrown (typically negative).
+        yardage_bonuses:
+          type: array
+          description: Threshold-driven flat bonuses (e.g., Yahoo 400+ pass yd game).
+          items:
+            $ref: '#/components/schemas/Bracket'
+        per_40_yard_td:
+          type: number
+          description: Explosive-play flat bonus per 40+ yard pass TD.
+
+    RushingScoring:
+      type: object
+      required: [per_yard, per_td, yardage_bonuses, per_40_yard_td, per_40_yard_play]
+      properties:
+        per_yard:
+          type: number
+          description: Points per rushing yard (e.g., 0.1 standard, 0.125 in rush-heavy leagues).
+        per_td:
+          type: number
+        yardage_bonuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Bracket'
+        per_40_yard_td:
+          type: number
+        per_40_yard_play:
+          type: number
+          description: Non-TD explosive-play bonus per 40+ yard run.
+
+    ReceivingScoring:
+      type: object
+      required: [per_yard, per_td, per_reception, yardage_bonuses, per_40_yard_td, per_40_yard_play]
+      properties:
+        per_yard:
+          type: number
+          description: Points per receiving yard.
+        per_td:
+          type: number
+        per_reception:
+          type: number
+          description: 1.0 = full PPR, 0.5 = half PPR, 0 = standard.
+        yardage_bonuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Bracket'
+        per_40_yard_td:
+          type: number
+        per_40_yard_play:
+          type: number
+
+    MiscScoring:
+      type: object
+      required: [per_fumble_lost, per_two_point_conversion]
+      properties:
+        per_fumble_lost:
+          type: number
+        per_two_point_conversion:
+          type: number
+
+    KickingScoring:
+      type: object
+      required: [per_xp, per_fg_0_39, per_fg_40_49, per_fg_50_plus]
+      properties:
+        per_xp:
+          type: number
+        per_fg_0_39:
+          type: number
+        per_fg_40_49:
+          type: number
+        per_fg_50_plus:
+          type: number
+
+    DefenseScoring:
+      type: object
+      required: [per_sack, per_int, per_fum_rec, per_defensive_td, per_safety, points_allowed]
+      properties:
+        per_sack:
+          type: number
+        per_int:
+          type: number
+        per_fum_rec:
+          type: number
+        per_defensive_td:
+          type: number
+        per_safety:
+          type: number
+        points_allowed:
+          type: array
+          description: |
+            Points-allowed bracket table — descending point awards as
+            opponent scoring grows. Applied only to defensive rows; the
+            highest-threshold bracket whose threshold ≤ points_allowed is
+            selected.
+          items:
+            $ref: '#/components/schemas/Bracket'
+
+    Bracket:
+      type: object
+      required: [threshold, points]
+      properties:
+        threshold:
+          type: integer
+          description: Applied when observed value >= threshold.
+        points:
+          type: number
+          description: Flat bonus awarded when the bracket matches.
+
+    # ─── Boards ──────────────────────────────────────────────────────────
+
+    BoardResponse:
+      type: object
+      required: [meta, rows]
+      properties:
+        meta:
+          $ref: '#/components/schemas/BoardMeta'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardRow'
+
+    BoardMeta:
+      type: object
+      required: [scope, season_id, week, format, rows]
+      properties:
+        scope:
+          type: string
+          description: The `?scope=` value that produced this board.
+          examples: [tacos, fratasy, board]
+        season_id:
+          type: integer
+        week:
+          type: integer
+        format:
+          type: string
+          enum: [ppr, half, std]
+        rows:
+          type: integer
+          description: Count of `rows[]` returned.
+        league:
+          allOf:
+            - $ref: '#/components/schemas/LeagueBrief'
+          description: |
+            Populated when `scope` resolves to a known league (tacos,
+            fratasy). Absent for filename-tag scopes.
+
+    BoardRow:
+      type: object
+      required:
+        - player_id
+        - full_name
+        - position
+        - nfl_team
+        - rank_ecr
+        - position_rank
+        - adp
+        - adp_delta
+        - numeric_tier
+        - projected_points
+        - vor
+        - tier_break
+      properties:
+        player_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        position:
+          type: string
+          enum: [QB, RB, WR, TE, K, DEF, IDP]
+        nfl_team:
+          type: string
+          description: NFL team abbreviation (e.g., DET, ATL).
+        bye_week:
+          type: integer
+          description: Bye week; omitted when zero (typical for DST rows).
+        injury_status:
+          type: string
+          description: Injury designation; omitted when empty.
+        rank_ecr:
+          type: number
+          description: FantasyPros expert-consensus rank.
+        position_rank:
+          type: integer
+          description: 1-indexed positional rank.
+        adp:
+          type: number
+          description: Average draft position.
+        adp_delta:
+          type: number
+          description: |
+            ADP - RankECR. Positive = value pick (market lets them slide);
+            negative = reach (market drafts them earlier than their rank).
+        numeric_tier:
+          type: integer
+          description: Positional tier from FantasyPros.
+        projected_points:
+          type: number
+          description: |
+            Season projected points. Today reflects FantasyPros' PPR
+            compute; league-scoped compute (issue #58) will make this
+            league-differentiated.
+        vor:
+          type: number
+          description: Value over replacement — projected_points minus the smoothed replacement projection for the position.
+        tier_break:
+          type: boolean
+          description: True when the next player in the same position sits behind a projected-points cliff.
+        tier_break_pts:
+          type: number
+          description: Magnitude of the cliff drop; omitted when tier_break is false.
