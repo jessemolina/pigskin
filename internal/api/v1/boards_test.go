@@ -8,11 +8,12 @@ import (
 	"github.com/jessemolina/pigskin/internal/biz"
 	"github.com/jessemolina/pigskin/internal/domain/player"
 	"github.com/jessemolina/pigskin/internal/domain/playerweekview"
+	pb "github.com/jessemolina/pigskin/pkg/pigskinv1"
 )
 
-// TestToBoardRow_RoundsFloats covers the wire-boundary rounding that
-// keeps IEEE 754 tails out of API responses. Every computed float
-// field must survive round-trip through round2 to two decimals.
+// TestToBoardRow_RoundsFloats — every computed float must survive
+// round-trip through round2 to two decimals so IEEE 754 tails don't
+// leak into API responses.
 func TestToBoardRow_RoundsFloats(t *testing.T) {
 	pid := uuid.New()
 	av := &biz.AnnotatedView{
@@ -42,11 +43,11 @@ func TestToBoardRow_RoundsFloats(t *testing.T) {
 		got  float64
 		want float64
 	}{
-		{"rank_ecr", row.RankECR, 9.0},
-		{"adp", row.ADP, 1.25},
-		{"adp_delta", row.ADPDelta, -7.75},
+		{"rank_ecr", row.RankEcr, 9.0},
+		{"adp", row.Adp, 1.25},
+		{"adp_delta", row.AdpDelta, -7.75},
 		{"projected_points", row.ProjectedPoints, 372.46},
-		{"vor", row.VOR, 93.04},
+		{"vor", row.Vor, 93.04},
 		{"tier_break_pts", row.TierBreakPts, 36.15},
 	}
 	for _, c := range cases {
@@ -56,23 +57,77 @@ func TestToBoardRow_RoundsFloats(t *testing.T) {
 	}
 }
 
-// TestRound2_Boundaries covers the rounding rule at half-cent and
-// negative-value cases — banker's rounding vs half-up is worth
-// pinning down explicitly rather than trusting stdlib defaults.
+// TestRound2_Boundaries pins the rounding rule at half-cent + negative
+// values — math.Round rounds half away from zero (not banker's).
 func TestRound2_Boundaries(t *testing.T) {
 	cases := []struct {
 		in, want float64
 	}{
 		{0, 0},
 		{1.234, 1.23},
-		{1.235, 1.24},   // math.Round rounds half away from zero
-		{-1.235, -1.24}, // symmetric
+		{1.235, 1.24},
+		{-1.235, -1.24},
 		{1.999, 2.00},
 		{0.005, 0.01},
 	}
 	for _, c := range cases {
 		if got := round2(c.in); got != c.want {
 			t.Errorf("round2(%v): got %v, want %v", c.in, got, c.want)
+		}
+	}
+}
+
+// TestFromScoringFormat_KnownValues covers the wire → biz enum
+// translation. Unknown values return empty (handler defaults to ppr).
+func TestFromScoringFormat_KnownValues(t *testing.T) {
+	cases := []struct {
+		in   pb.ScoringFormat
+		want string
+	}{
+		{pb.ScoringFormat_SCORING_FORMAT_PPR, "ppr"},
+		{pb.ScoringFormat_SCORING_FORMAT_HALF, "half"},
+		{pb.ScoringFormat_SCORING_FORMAT_STANDARD, "std"},
+		{pb.ScoringFormat_SCORING_FORMAT_UNSPECIFIED, ""},
+	}
+	for _, c := range cases {
+		if got := fromScoringFormat(c.in); got != c.want {
+			t.Errorf("fromScoringFormat(%v): got %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// TestFromSort_KnownValues covers the wire → SortFunc translation.
+// Unspecified/ADP default to SortedByADP; unknown returns error.
+func TestFromSort_KnownValues(t *testing.T) {
+	if fn, err := fromSort(pb.Sort_SORT_UNSPECIFIED); err != nil || fn == nil {
+		t.Errorf("unspecified: got err=%v fn=%v", err, fn)
+	}
+	if fn, err := fromSort(pb.Sort_SORT_VOR); err != nil || fn == nil {
+		t.Errorf("vor: got err=%v fn=%v", err, fn)
+	}
+	// Sort(999) is intentionally out-of-range.
+	if _, err := fromSort(pb.Sort(999)); err == nil {
+		t.Errorf("expected error for unknown sort value")
+	}
+}
+
+// TestIsLeagueScope covers the allow-list — only tacos/fratasy resolve
+// to a persisted League lookup.
+func TestIsLeagueScope(t *testing.T) {
+	cases := []struct {
+		in   string
+		want bool
+	}{
+		{"tacos", true},
+		{"fratasy", true},
+		{"TACOS", true},
+		{"board", false},
+		{"whatever", false},
+		{"", false},
+	}
+	for _, c := range cases {
+		if got := isLeagueScope(c.in); got != c.want {
+			t.Errorf("isLeagueScope(%q): got %v, want %v", c.in, got, c.want)
 		}
 	}
 }

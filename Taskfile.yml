@@ -45,8 +45,8 @@ tasks:
   # ─────────────────────────────────────────────────────────
 
   verify:
-    desc: Run all static checks (lint + test + build + proto + openapi).
-    deps: [verify:lint, verify:test, verify:build, verify:proto, verify:openapi]
+    desc: Run all static checks (lint + test + build + proto).
+    deps: [verify:lint, verify:test, verify:build, verify:proto]
 
   verify:lint:
     desc: go vet across the module.
@@ -70,14 +70,6 @@ tasks:
       - buf.yaml
     cmds:
       - buf lint
-
-  verify:openapi:
-    desc: Lint the hand-authored OpenAPI contract describing the current Gin v1 handlers.
-    sources:
-      - api/pigskin/v1/openapi.yaml
-      - redocly.yaml
-    cmds:
-      - npx --yes @redocly/cli@latest lint api/pigskin/v1/openapi.yaml
 
   # ─────────────────────────────────────────────────────────
   # GENERATE — derived sources from templates

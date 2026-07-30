@@ -7,10 +7,11 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jessemolina/pigskin/internal/domain/league"
+	pb "github.com/jessemolina/pigskin/pkg/pigskinv1"
 )
 
 // TestToLeagueDetail_ScoringInline covers the ADR-014 payoff surface —
-// the full ScoringSettings must render inline in the JSON body so a
+// the full ScoringSettings must render inline in the response so a
 // frontend needs one round-trip to display a league's rules.
 func TestToLeagueDetail_ScoringInline(t *testing.T) {
 	lg := &league.League{
@@ -41,14 +42,17 @@ func TestToLeagueDetail_ScoringInline(t *testing.T) {
 
 	got := toLeagueDetail(lg)
 
-	if got.ID != "00000000-0000-0000-0000-000000000001" {
-		t.Errorf("id: got %q", got.ID)
+	if got.Brief.Id != "00000000-0000-0000-0000-000000000001" {
+		t.Errorf("id: got %q", got.Brief.Id)
 	}
-	if got.Name != "Tacos & Cerveza" {
-		t.Errorf("name: got %q", got.Name)
+	if got.Brief.Name != "Tacos & Cerveza" {
+		t.Errorf("name: got %q", got.Brief.Name)
 	}
-	if got.Settings.Scoring.Passing.PerTD != 6 {
-		t.Errorf("pass td: got %v, want 6", got.Settings.Scoring.Passing.PerTD)
+	if got.Brief.DraftStatus != pb.DraftStatus_DRAFT_STATUS_PREDRAFT {
+		t.Errorf("draft_status: got %v", got.Brief.DraftStatus)
+	}
+	if got.Settings.Scoring.Passing.PerTd != 6 {
+		t.Errorf("pass td: got %v, want 6", got.Settings.Scoring.Passing.PerTd)
 	}
 	if got.Settings.Scoring.Rushing.PerYard != 0.125 {
 		t.Errorf("rush yd: got %v, want 0.125", got.Settings.Scoring.Rushing.PerYard)
@@ -65,13 +69,13 @@ func TestToLeagueDetail_ScoringInline(t *testing.T) {
 	if got.Settings.Roster["QB"] != 1 {
 		t.Errorf("roster: got %+v", got.Settings.Roster)
 	}
-	if got.LastSyncedAt != "2026-07-30T12:00:00Z" {
-		t.Errorf("last_synced_at: got %q", got.LastSyncedAt)
+	if got.Brief.LastSyncedAt.AsTime().UTC().Format(time.RFC3339) != "2026-07-30T12:00:00Z" {
+		t.Errorf("last_synced_at: got %v", got.Brief.LastSyncedAt.AsTime())
 	}
 }
 
-// TestToLeagueBrief_MinimalShape confirms the list endpoint's response
-// stays lean — no settings, just the fields a frontend picker needs.
+// TestToLeagueBrief_MinimalShape confirms the list endpoint's brief —
+// no settings, just the fields a frontend picker needs.
 func TestToLeagueBrief_MinimalShape(t *testing.T) {
 	lg := &league.League{
 		ID:          uuid.MustParse("00000000-0000-0000-0000-000000000002"),
@@ -81,10 +85,10 @@ func TestToLeagueBrief_MinimalShape(t *testing.T) {
 		DraftStatus: league.DraftPredraft,
 	}
 	got := toLeagueBrief(lg)
-	if got.Name != "Fratasy League" || got.SeasonID != 2026 || got.NumTeams != 12 {
+	if got.Name != "Fratasy League" || got.SeasonId != 2026 || got.NumTeams != 12 {
 		t.Errorf("brief: %+v", got)
 	}
-	if got.DraftStatus != "predraft" {
-		t.Errorf("draft status: got %q", got.DraftStatus)
+	if got.DraftStatus != pb.DraftStatus_DRAFT_STATUS_PREDRAFT {
+		t.Errorf("draft status: got %v", got.DraftStatus)
 	}
 }

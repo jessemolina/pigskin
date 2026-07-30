@@ -34,6 +34,7 @@ import (
 	"github.com/mentaurolabs/go-config"
 	"github.com/mentaurolabs/go-data/postgres"
 	"github.com/mentaurolabs/go-telemetry"
+	webconnect "github.com/mentaurolabs/go-web/connect"
 	webrest "github.com/mentaurolabs/go-web/rest"
 )
 
@@ -115,7 +116,15 @@ type Config struct {
 		Format string `config:"default:PPR"`
 	}
 	REST struct {
+		// Port for the REST server that hosts admin/* (operator triggers
+		// + printable board CSV). Unversioned by design per ADR-004.
 		Port int `config:"default:8080"`
+	}
+	Connect struct {
+		// Port for the ConnectRPC server that hosts /pigskin.v1.*
+		// (public read-side JSON+gRPC surface). Consumers use typed
+		// Connect clients (connect-go, connect-swift, etc.).
+		Port int `config:"default:8081"`
 	}
 }
 
@@ -237,16 +246,20 @@ func main() {
 	// Biz SyncService — orchestrates fetch → merge → save. Phase 4e/f.
 	syncSvc := biz.NewSyncService(registry, fileLeagueUp, fpPlayerUp, fpViewUp)
 
-	// REST server exposes two service groups:
-	//   - /admin — operator triggers (POST /admin/sync*, GET /admin/board.csv)
-	//   - /v1    — public read-side JSON API (versioned per the v1 API split plan)
-	// Admin is unversioned by design (operator-only, breaking changes fine);
-	// v1 is the stable consumer contract.
+	// Two servers, two ports — operator-only REST admin on 8080,
+	// public read-side ConnectRPC v1 on 8081. Two-server topology
+	// matches ../go-web/examples/connect and ../service-cookbook;
+	// admin's port can be firewalled independently of v1 in
+	// deployment. See docs/api/README.md for the rationale.
 	restServer := webrest.NewServer(log).
 		WithName("rest").
 		WithPort(conf.REST.Port).
-		Register(admin.NewService(syncSvc, registry, log, conf.Sync.Season, conf.Sync.Week)).
-		Register(apiv1.NewService(registry, log, conf.Sync.Season, conf.Sync.Week))
+		Register(admin.NewService(syncSvc, registry, log, conf.Sync.Season, conf.Sync.Week))
+
+	connectServer := webconnect.NewServer(log).
+		WithName("connect").
+		WithPort(conf.Connect.Port).
+		Register(apiv1.NewApi(registry, log, conf.Sync.Season, conf.Sync.Week).Service())
 
 	// Closers run in reverse registration order during shutdown. pg closes
 	// before the telemetry provider so DB spans can still be flushed while
@@ -259,6 +272,7 @@ func main() {
 		AddClient(yahooClient).
 		AddClient(fpClient).
 		AddServer(restServer).
+		AddServer(connectServer).
 		AddCloser(pg).
 		AddCloser(provider).
 		Run()
