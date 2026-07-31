@@ -26,6 +26,7 @@ Upgrade discipline: manual, deliberate, branch-tested. Bumps require an ADR entr
 ## Where to find things
 
 - **Domain vocabulary + aggregates** → [`docs/design/ontology.md`](docs/design/ontology.md)
+- **Draft-day event storm (flow)** → [`docs/design/flow.md`](docs/design/flow.md)
 - **Architectural decisions** → [`docs/adr/`](docs/adr/)
 - **v0.1.0 plan** → `.claude/memory/plans/v0-1-0.md` (local, gitignored)
 - **Trigger axes reference** → `.claude/memory/notes/trigger-axes-cheat-sheet.md` (local)
