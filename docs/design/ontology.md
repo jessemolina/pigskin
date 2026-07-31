@@ -4,6 +4,8 @@ Definitions of the concepts, boundaries, and aggregates that shape pigskin's cod
 
 Scope: v0.1.0 aggregates in full detail; v0.2+ aggregates named but not detailed.
 
+**Companion:** [`flow.md`](./flow.md) — event storm for the draft-day surface. Where this document names what things *are*, `flow.md` names how they *flow* (commands, events, policies, cross-context references).
+
 **Architectural stance:** Domain-driven, source-invisible. Sources are infrastructure — how we know things, not what we know. Sources plug in as adapters; the domain expresses the business problem (fantasy football decision-making across a season). See ADR-002 for the bounded-context split, ADR-007 for multi-source composition.
 
 ---
