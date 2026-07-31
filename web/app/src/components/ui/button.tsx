@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "~/lib/cn";
+import { cn } from "@/lib/cn";
 
 // Button — Nocturne discipline: primaries are OUTLINED, never filled.
 // Accent as line and glow; a filled accent button reads as decoration.

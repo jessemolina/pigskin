@@ -1,13 +1,13 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { create } from "@bufbuild/protobuf";
-import { boardsClient } from "~/lib/connect";
+import { boardsClient } from "@/lib/connect";
 import {
   GetBoardRequestSchema,
   type GetBoardResponse,
-} from "~/gen/pigskin/v1/pigskin_pb.js";
-import { BoardTable } from "~/components/board/board-table";
-import { Button } from "~/components/ui/button";
-import { Skeleton } from "~/components/ui/skeleton";
+} from "@/gen/pigskin/v1/pigskin_pb.js";
+import { BoardTable } from "@/components/board/board-table";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ConnectError, Code } from "@connectrpc/connect";
 
 export const Route = createFileRoute("/boards/$scope")({

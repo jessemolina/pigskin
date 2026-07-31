@@ -28,7 +28,12 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "~": path.resolve(__dirname, "./src"),
+      // Trailing slash on both key and value — matches tsconfig
+      // `paths: { "@/*": ["./src/*"] }` shape. Without the slash on
+      // the key, @rollup/plugin-alias does substring rather than
+      // prefix matching and Vite 7's import analysis rejects it.
+      // Alias character follows the org convention (@/ over ~/).
+      "@/": path.resolve(__dirname, "./src") + "/",
     },
   },
   server: {
