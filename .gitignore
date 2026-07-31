@@ -45,3 +45,34 @@ pkg/*/testdata/*.json
 
 # Task runner cache.
 .task/
+
+# ─────────────────────────────────────────────────────────
+# Frontend (web/app — TanStack Start + Vite + pnpm)
+# ─────────────────────────────────────────────────────────
+# Dependency stores — never committed; pnpm-lock.yaml IS committed.
+node_modules/
+
+# Vite / TanStack Start build + cache artifacts.
+web/app/dist/
+web/app/.output/
+web/app/.vinxi/
+web/app/.tanstack/
+web/app/.nitro/
+web/app/.vite/
+
+# TanStack Router codegen. Regenerated on dev-server start; committing
+# it produces spurious diffs on every route change. Generated proto TS at
+# web/app/src/gen/ IS committed (mirrors pkg/pigskinv1/ on the Go side).
+web/app/src/routeTree.gen.ts
+
+# Coverage + test artifacts.
+web/app/coverage/
+web/app/*.log
+web/app/.eslintcache
+
+# Node/pnpm store diagnostics.
+.pnpm-store/
+.pnpm-debug.log*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
