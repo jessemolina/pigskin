@@ -57,6 +57,7 @@ type ScoringSettings struct {
 	PointsPerInt       float64
 	PointsPerPassBonus []Bracket // yardage-thresholds (e.g., Yahoo 400+).
 	Points40YardPassTD float64   // explosive-play flat bonus per 40+ yd pass TD.
+	Points40YardPass   float64   // Yahoo Tacos: +1 per 40-yard completion (non-TD).
 
 	// Rushing.
 	PointsPerRushYard  float64

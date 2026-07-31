@@ -321,4 +321,13 @@ message BoardRow {
   // 1-indexed rank within Position under the requested league's scoring
   // rules. Zero when the request had no league scope.
   int32 league_position_rank = 17;
+
+  // Source of the projected_points value under the league-scoped
+  // compute path: "computed" (exact per-yard/per-TD multiplication with
+  // no approximation) or "estimated" (at least one bonus contribution
+  // came from approximation — yardage-bracket interpolation between
+  // published buckets, or position-averaged 40-yd explosive-play rates).
+  // Empty when the request had no league scope (the FantasyPros
+  // upstream value flows through unchanged).
+  string projected_points_source = 18;
 }

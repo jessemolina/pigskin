@@ -204,7 +204,7 @@ func writeBoardCSV(w io.Writer, board []*biz.AnnotatedView) error {
 	header := []string{
 		"full_name", "position", "nfl_team", "bye_week", "injury_status",
 		"rank_ecr", "position_rank", "adp", "adp_delta", "numeric_tier",
-		"projected_points", "vor",
+		"projected_points", "projected_points_source", "vor",
 		"league_rank", "league_position_rank",
 		"tier_break", "tier_break_pts",
 		"team_ol", "team_defense", "team_env",
@@ -226,6 +226,7 @@ func writeBoardCSV(w io.Writer, board []*biz.AnnotatedView) error {
 			fmt.Sprintf("%.2f", v.ADPDelta),
 			strconv.Itoa(v.View.NumericTier),
 			fmt.Sprintf("%.2f", v.View.ProjectedPoints),
+			string(v.ProjectedPointsSource),
 			fmt.Sprintf("%.2f", v.VOR),
 			leagueRankCell(v.LeagueRank),
 			leagueRankCell(v.LeaguePositionRank),

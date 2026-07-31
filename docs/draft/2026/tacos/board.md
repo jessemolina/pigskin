@@ -46,14 +46,29 @@ Blank `league_rank` / `league_position_rank` cells mean the request had no leagu
 
 ---
 
+## `projected_points_source` — trust signal
+
+Every row scoped to a league carries a `projected_points_source` value:
+
+| Value       | Meaning                                                                              |
+|-------------|--------------------------------------------------------------------------------------|
+| `computed`  | Exact per-yard/per-TD multiplication. No approximation involved. Trust these fully.  |
+| `estimated` | At least one bonus contribution came from approximation (see below). Trust ± ~10%.   |
+| _(blank)_   | Request had no league scope — projected_points is the FantasyPros PPR value as-is.   |
+
+Under Tacos rules every skill-position row is `estimated` because Tacos has both yardage brackets and 40-yd explosive-play awards, so the compute path always exercises approximation. Kicker rows stay `computed` (no offensive bonuses fire for K).
+
+---
+
 ## What Tacos overrides — and what it doesn't
 
-- **Overrides `projected_points`** for skill positions (QB, RB, WR, TE) via `biz.ComputeProjectedFantasyPoints(raw_stats, tacos_scoring)`.
-- **Does NOT override** kickers or defenses — FantasyPros doesn't publish distance-split FG projections or a single-integer points-allowed value, so those positions stay on FantasyPros' PPR precomputed number. Read K/DEF ranks against the PPR field for now.
-- **Yardage-threshold bonuses** (Tacos' 125+ rush yd and 145+ rec yd game bonuses) are approximated as zero pending issue #59 — the raw projections endpoint doesn't publish the 125/145 buckets, only 100/200. Numeric impact: skill projections are conservative by ~5–15 pts for volume rushers and pure-yardage WRs.
-- **40-yard explosive-play bonuses** (Tacos' +1 completion, +3 pass TD, +2 run, +3 rush TD, +1 reception, +3 rec TD at 40+ yards) are approximated as zero pending issue #60 — no upstream signal for 40+ yd event rates.
+- **Scoreable universe drives the row set** — under `?scope=tacos`, the board is built from `ProjectedPlayerWeek` (the players FantasyPros publishes projections for) enriched with `PlayerWeekView` market data. Skill-position players who exist in the market rankings but not in FP's projections are **not on the tacos board** — showing them would require falling back to PPR scoring, producing a mixed-scoring board. See `biz.buildLeagueBoard` in `internal/biz/draftprep.go`.
+- **Overrides `projected_points`** for skill positions (QB, RB, WR, TE) via `biz.ComputeProjectedFantasyPoints(raw_stats, position, tacos_scoring)`.
+- **Does NOT override** kickers or defenses — FantasyPros doesn't publish distance-split FG projections or a single-integer points-allowed value, so those positions stay on FantasyPros' PPR precomputed number. Read K/DEF ranks against the PPR field for now (`projected_points_source` stays blank on K/DEF rows as the signal).
+- **Yardage-threshold bonuses** (Tacos' 125+ rush yd, 145+ rec yd, 400+ pass yd game bonuses) are approximated via **position-averaged rate tables** scaled by the player's total category yardage, then interpolated to each bracket threshold via `pkg/analytics.EstimateThresholdCrossings`. FantasyPros publishes only season-total volumes (no per-game distributions), so game counts derive from historical NFL position averages — see `positionYardageApprox` in `internal/biz/scoring.go` with the derivation notes. **Error bound**: ± ~30% on individual players — position averages coarse-grain over above-average vs below-average players in a position; scaling by total yardage partially corrects but doesn't capture per-player variance (backs who cluster near 100 vs backs who break long runs). Volume rushers (Henry, Bijan, Barkley) will show a meaningful rush-bonus contribution (~15–20 pts/season). Empirical calibration from nflverse historical distributions is a v0.2 refinement.
+- **40-yard explosive-play bonuses** (Tacos' +1 completion, +3 pass TD, +2 run, +3 rush TD, +1 reception, +3 rec TD at 40+ yards) are approximated via position-averaged expected event counts. **Error bound**: ± ~30% on individual players (position averages coarse-grain over deep-threat WRs vs possession WRs; per-player deep-threat profiles are a v0.2 refinement). Dual-threat QBs (Allen, Lamar, Daniels) and speed WRs (Waddle, Nabers, Shaheed) will show a meaningful explosive-play contribution.
 
-Consequence: `league_rank` for dual-threat QBs and explosive-play WRs (Waddle, Nabers, Shaheed) is currently a **lower bound** on their Tacos value. When #59 and #60 land, expect these players to move up.
+Consequence: `league_rank` for dual-threat QBs and speed WRs is now (roughly) calibrated for Tacos scoring, not the lower bound it was pre-#59/#60. Read `projected_points_source: estimated` as "the arithmetic is honest; the input approximations have documented error bars".
 
 ---
 
@@ -64,7 +79,8 @@ Bring the CSV printed. Add a "Tacos take?" column in pen next to each row. At th
 1. **Read `league_rank` first** — it's the pigskin-authored valuation under your league's rules.
 2. **Compare to `adp`** — the delta tells you the market direction. Positive delta (adp > league_rank) = pigskin values them higher than the market → take them a round or two earlier.
 3. **Break ties with `league_position_rank`** — within-position ordering under Tacos rules.
-4. **Sanity-check with `adp`** — never reach more than 1 round past a player's ADP unless you have a specific reason (position scarcity, tier cliff). ADP is the market's revealed behavior; league_rank is your valuation. Both matter.
+4. **Check `projected_points_source`** — for `estimated` rows with a big `adp` vs `league_rank` delta, discount the delta a bit before acting. `computed` rows deserve full trust.
+5. **Sanity-check with `adp`** — never reach more than 1 round past a player's ADP unless you have a specific reason (position scarcity, tier cliff). ADP is the market's revealed behavior; league_rank is your valuation. Both matter.
 
 ---
 
@@ -72,9 +88,10 @@ Bring the CSV printed. Add a "Tacos take?" column in pen next to each row. At th
 
 At draft prep time, verify these against your board:
 
-- **Josh Allen** should have a higher Tacos VOR than in fratasy (6-pt pass TDs + rush yards uplift).
-- **Volume WRs (Jefferson, JSN, Chase)** should have LOWER Tacos VOR than in fratasy (receiving yardage discount 1/15 vs 1/10).
-- **Workload RBs (Bijan, Gibbs, Henry, Cook)** should have HIGHER Tacos VOR than in fratasy (rushing yardage uplift 1/8 vs 1/10).
+- **Josh Allen** should have a higher Tacos VOR than in fratasy (6-pt pass TDs + rush yards uplift + 40-yd explosive contribution).
+- **Volume WRs (Jefferson, JSN, Chase)** should have LOWER Tacos VOR than in fratasy (receiving yardage discount 1/15 vs 1/10) but with a partial offset from the 145+ yd bracket bonus.
+- **Workload RBs (Bijan, Gibbs, Henry, Cook)** should have HIGHER Tacos VOR than in fratasy (rushing yardage uplift 1/8 vs 1/10 + 125+ yd bracket bonus).
+- **Speed WRs (Waddle, Nabers, Shaheed)** should have a meaningful Tacos VOR bump vs their PPR value from the 40-yd rec bonus.
 - **Kickers and defenses** should be **identical** to fratasy for now (compute path skipped — see caveat above).
 
-If any of these fail, the compute path or the scoring config is off — check `configs/scoring/tacos.yaml` and `POST /admin/sync/leagues`.
+If any of these fail, the compute path, scoring config, or approximation constants are off — check `configs/scoring/tacos.yaml`, `internal/biz/scoring.go` (interpolation + explosive-play helpers), and `POST /admin/sync/leagues`.

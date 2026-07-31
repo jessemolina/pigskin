@@ -107,6 +107,9 @@ type passingBlock struct {
 	PerInt         float64        `yaml:"per_int"`
 	YardageBonuses []bracketBlock `yaml:"yardage_bonuses"`
 	Per40YardTD    float64        `yaml:"per_40_yard_td"`
+	// Per40YardPlay is the flat bonus per 40+ yard non-TD completion.
+	// Yahoo Tacos uses +1; standard PPR/half/std leagues leave this at 0.
+	Per40YardPlay float64 `yaml:"per_40_yard_play"`
 }
 
 type rushingBlock struct {
@@ -180,6 +183,7 @@ func translateScoring(s scoringBlock) league.ScoringSettings {
 		PointsPerInt:       s.Passing.PerInt,
 		PointsPerPassBonus: translateBrackets(s.Passing.YardageBonuses),
 		Points40YardPassTD: s.Passing.Per40YardTD,
+		Points40YardPass:   s.Passing.Per40YardPlay,
 
 		PointsPerRushYard:  s.Rushing.PerYard,
 		PointsPerRushTD:    s.Rushing.PerTD,

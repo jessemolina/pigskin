@@ -122,12 +122,14 @@ func TestWriteBoardCSV(t *testing.T) {
 	}
 	out := buf.String()
 
-	// Header present + shape. league_rank / league_position_rank sit
-	// between vor and tier_break so operator-eye CSV readers see the
-	// two rank signals next to the underlying projections column.
+	// Header present + shape. projected_points_source sits next to
+	// projected_points so a paper reader sees the value AND its
+	// provenance in one glance. league_rank / league_position_rank
+	// follow vor.
 	wantHeader := "full_name,position,nfl_team,bye_week,injury_status," +
 		"rank_ecr,position_rank,adp,adp_delta,numeric_tier," +
-		"projected_points,vor,league_rank,league_position_rank," +
+		"projected_points,projected_points_source,vor," +
+		"league_rank,league_position_rank," +
 		"tier_break,tier_break_pts," +
 		"team_ol,team_defense,team_env,scout_tag\n"
 	if !strings.HasPrefix(out, wantHeader) {
@@ -144,25 +146,28 @@ func TestWriteBoardCSV(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("row count: got %d lines, want 3 (header + 2 rows)", len(lines))
 	}
-	// Populated row: 20 fields. league_rank / league_position_rank left
-	// blank because LeagueScoping wasn't in play for this build. Team
-	// grade cells shift to indices 16, 17, 18; scout_tag at index 19.
+	// Populated row: 21 fields. projected_points_source at index 11 is
+	// empty (no LeagueScoping); league_rank at 13, league_position_rank
+	// at 14 (both blank); team grades shift to 17, 18, 19; scout_tag at 20.
 	fields := strings.Split(lines[1], ",")
-	if len(fields) != 20 {
-		t.Fatalf("populated row: got %d fields, want 20", len(fields))
+	if len(fields) != 21 {
+		t.Fatalf("populated row: got %d fields, want 21", len(fields))
 	}
-	if fields[12] != "" || fields[13] != "" {
-		t.Errorf("league_rank/league_position_rank should be blank when no LeagueScoping: got %q/%q", fields[12], fields[13])
+	if fields[11] != "" {
+		t.Errorf("projected_points_source should be blank when no LeagueScoping: got %q", fields[11])
 	}
-	if fields[16] != "1" || fields[17] != "0" || fields[18] != "2" {
-		t.Errorf("team grade cells: got %q/%q/%q, want 1/0/2", fields[16], fields[17], fields[18])
+	if fields[13] != "" || fields[14] != "" {
+		t.Errorf("league_rank/league_position_rank should be blank when no LeagueScoping: got %q/%q", fields[13], fields[14])
 	}
-	if fields[19] != "" {
-		t.Errorf("scout_tag should be empty, got %q", fields[19])
+	if fields[17] != "1" || fields[18] != "0" || fields[19] != "2" {
+		t.Errorf("team grade cells: got %q/%q/%q, want 1/0/2", fields[17], fields[18], fields[19])
 	}
-	// Unpopulated row: team grades + scout_tag blank.
+	if fields[20] != "" {
+		t.Errorf("scout_tag should be empty, got %q", fields[20])
+	}
+	// Unpopulated row: source + ranks + team grades + scout_tag all blank.
 	fields = strings.Split(lines[2], ",")
-	for _, i := range []int{16, 17, 18, 19} {
+	for _, i := range []int{11, 13, 14, 17, 18, 19, 20} {
 		if fields[i] != "" {
 			t.Errorf("unpopulated row field %d should be blank, got %q", i, fields[i])
 		}
