@@ -1,12 +1,19 @@
 version: v2
 
-# Codegen mirrors the org standard shown in ../go-web/examples/connect
-# and ../service-cookbook — local plugins, module-stripped output paths.
+# Codegen for pigskin's v1 Connect surface.
 #
+# Go side: mirrors the org standard shown in ../go-web/examples/connect
+# and ../service-cookbook — local plugins, module-stripped output paths.
 # `module=` on each plugin strips the module prefix from go_package so
 # generated files land at pkg/pigskinv1/… not
 # pkg/pigskinv1/api/pigskin/v1/…
+#
+# TypeScript side: `protoc-gen-es` v2 emits both message classes AND
+# service descriptors in one file (no separate _connect.ts needed —
+# connect-web v2 constructs clients from the descriptor directly).
+# Plugin binaries resolve from the workspace pnpm store via node_modules.
 plugins:
+  # ── Go ────────────────────────────────────────────────
   - local: protoc-gen-go
     out: .
     opt:
@@ -16,3 +23,12 @@ plugins:
     out: .
     opt:
       - module=github.com/jessemolina/pigskin
+
+  # ── TypeScript ────────────────────────────────────────
+  - local:
+      - node
+      - web/app/node_modules/@bufbuild/protoc-gen-es/bin/protoc-gen-es
+    out: web/app/src/gen
+    opt:
+      - target=ts
+      - import_extension=js

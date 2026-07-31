@@ -81,7 +81,7 @@ tasks:
     deps: [generate:proto]
 
   generate:proto:
-    desc: Regenerate Go types + Connect handlers from api/pigskin/v1/*.proto.
+    desc: Regenerate Go types + Connect handlers + TS message classes from api/pigskin/v1/*.proto.
     aliases: [proto]
     sources:
       - api/pigskin/v1/*.proto
@@ -90,6 +90,7 @@ tasks:
     generates:
       - pkg/pigskinv1/*.pb.go
       - pkg/pigskinv1/pigskinv1connect/*.connect.go
+      - web/app/src/gen/**/*.ts
     cmds:
       - buf generate
 
@@ -180,6 +181,34 @@ tasks:
     deps: [deploy]
     cmds:
       - go run -ldflags "{{.LDFLAGS}}" ./cmd/pigskin
+
+  # ─────────────────────────────────────────────────────────
+  # UI (web/app — TanStack Router + Vite + connect-web)
+  # ─────────────────────────────────────────────────────────
+
+  ui:dev:
+    desc: Run the web/app dev server. Binds 0.0.0.0:3000 (Tailscale-reachable). Proxies /pigskin.v1.* to :8081 — run `task dev` in another shell.
+    dir: web/app
+    cmds:
+      - pnpm dev
+
+  ui:build:
+    desc: Build web/app production bundle to web/app/dist/.
+    dir: web/app
+    cmds:
+      - pnpm build
+
+  ui:install:
+    desc: Install web/app dependencies (pnpm — writes pnpm-lock.yaml on first run).
+    dir: web/app
+    cmds:
+      - pnpm install
+
+  ui:typecheck:
+    desc: Type-check web/app (tsc --noEmit).
+    dir: web/app
+    cmds:
+      - pnpm typecheck
 
   # ─────────────────────────────────────────────────────────
   # AUTH (OAuth 2.0 bootstrap CLIs)
