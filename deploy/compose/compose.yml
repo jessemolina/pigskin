@@ -1,7 +1,14 @@
 name: pigskin
 
-# Local dev stack for pigskin. One service today: postgres. Bring up via
-# `task up` (alias for `task deploy`). See Taskfile.yml for the full verb set.
+# Draft-day stack for pigskin. Three services: postgres (state),
+# pigskin (REST + Connect), webapp (Vite build + nginx proxy).
+#
+# Bring up: `task up` (alias for `task deploy`). One command, all three
+# services, health-gated.
+#
+# Reach from iPhone over Tailscale: http://<tailscale-host>:3000/boards/tacos
+# — the webapp nginx serves the SPA and reverse-proxies /pigskin.v1.* and
+# /admin/ to the pigskin container over the compose network.
 
 services:
   postgres:
@@ -21,6 +28,79 @@ services:
       timeout: 3s
       retries: 10
       start_period: 5s
+
+  pigskin:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/pigskin/Dockerfile
+      args:
+        # mentaurolabs/* modules are private — the Dockerfile bootstraps
+        # git credentials from this token. Set in .env (PAT with
+        # `repo:read` scope on the org).
+        GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+    image: pigskin:local
+    container_name: pigskin-service
+    # Run as container root so the read-only secrets/ mount is readable.
+    # Under rootless docker, container UID 0 maps to the host user via
+    # user namespaces — this is NOT actual root, just the userns-remapped
+    # host user, which is who owns the mounted yahoo-token.json. Without
+    # this, the image's alpine-assigned `pigskin` user (UID ~101) can't
+    # read the token and boot fails with permission denied.
+    #
+    # Under rootful docker, the same override still works because a
+    # container UID 0 read against a host-owned file follows normal
+    # filesystem permissions.
+    user: "0:0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Override the container's postgres host — go-config default is
+      # localhost, which is not reachable from another container. Env
+      # names match cmd/pigskin/main.go's `Database` struct field, not
+      # `DB` — hence PIGSKIN_DATABASE_* not PIGSKIN_DB_*.
+      PIGSKIN_DATABASE_HOST: postgres
+      PIGSKIN_DATABASE_PORT: "5432"
+      PIGSKIN_DATABASE_NAME: pigskin
+      PIGSKIN_DATABASE_USER: pigskin
+      PIGSKIN_DATABASE_PASSWORD: pigskin
+      PIGSKIN_DATABASE_SSLMODE: disable
+      # Sync target — carry through the operator's .env if set, else
+      # fall back to go-config defaults (2026 preseason PPR).
+      PIGSKIN_SYNC_SEASON: "${PIGSKIN_SYNC_SEASON:-2026}"
+      PIGSKIN_SYNC_WEEK: "${PIGSKIN_SYNC_WEEK:-0}"
+      PIGSKIN_SYNC_FORMAT: "${PIGSKIN_SYNC_FORMAT:-PPR}"
+      # Yahoo OAuth 2.0 — token file mounted below as read-only.
+      PIGSKIN_YAHOO_CLIENT_ID: "${PIGSKIN_YAHOO_CLIENT_ID:-}"
+      PIGSKIN_YAHOO_CLIENT_SECRET: "${PIGSKIN_YAHOO_CLIENT_SECRET:-}"
+      PIGSKIN_YAHOO_LEAGUE_ID: "${PIGSKIN_YAHOO_LEAGUE_ID:-}"
+      PIGSKIN_YAHOO_TOKEN_PATH: /app/secrets/yahoo-token.json
+      # FantasyPros static key per ADR-012.
+      PIGSKIN_FANTASY_PROS_API_KEY: "${PIGSKIN_FANTASY_PROS_API_KEY:-}"
+    volumes:
+      # Read-only mount so the container can't corrupt the token file.
+      # Refresh cycles overwrite the file on the host — restart the
+      # container to pick up a rotated token.
+      - ../../secrets:/app/secrets:ro
+    ports:
+      # REST 8080 exposed to host so operator scripts (task scripts,
+      # curl) still work when the stack is up. Connect 8081 stays on
+      # the compose network only — the webapp proxies it.
+      - "${PIGSKIN_REST_PORT:-8080}:8080"
+
+  webapp:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/webapp/Dockerfile
+    image: pigskin-webapp:local
+    container_name: pigskin-webapp
+    depends_on:
+      pigskin:
+        condition: service_healthy
+    ports:
+      # 3000 keeps the URL familiar — matches `task ui:dev`'s bind so
+      # http://<tailscale-host>:3000/boards/tacos works either way.
+      - "${WEBAPP_PORT:-3000}:80"
 
 volumes:
   postgres-data:

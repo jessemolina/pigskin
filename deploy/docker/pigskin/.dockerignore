@@ -1,0 +1,17 @@
+# Never send these to the daemon:
+.git
+.claude
+.task
+.env
+.env.*
+!.env.example
+bin/
+data/
+tmp/
+.tmp/
+docs/
+web/
+scripts/
+secrets/
+*.token
+pigskin
