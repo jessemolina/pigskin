@@ -6,10 +6,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "~/components/ui/table";
-import { Badge } from "~/components/ui/badge";
-import type { BoardRow } from "~/gen/pigskin/v1/pigskin_pb.js";
-import { cn } from "~/lib/cn";
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import type { BoardRow } from "@/gen/pigskin/v1/pigskin_pb.js";
+import { cn } from "@/lib/cn";
 
 type SortKey =
   | "rank_ecr"

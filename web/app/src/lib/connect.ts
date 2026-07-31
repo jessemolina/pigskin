@@ -4,7 +4,7 @@ import {
   BoardsService,
   LeaguesService,
   HealthService,
-} from "~/gen/pigskin/v1/pigskin_pb.js";
+} from "@/gen/pigskin/v1/pigskin_pb.js";
 
 // Same-origin transport. The Vite dev server proxies /pigskin.v1.* to
 // the pigskin Connect server (see vite.config.ts). In production the

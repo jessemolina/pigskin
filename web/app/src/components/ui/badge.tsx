@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "~/lib/cn";
+import { cn } from "@/lib/cn";
 
 // Badge — Nocturne .tag shape: 11px, tracked, small radius, dark
 // tinted ground with light text at the ramp's step-100.

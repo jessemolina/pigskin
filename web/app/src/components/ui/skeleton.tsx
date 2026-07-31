@@ -1,4 +1,4 @@
-import { cn } from "~/lib/cn";
+import { cn } from "@/lib/cn";
 
 // Skeleton — restrained pulse over the surface color. Nocturne
 // discipline: no bright accent shimmer; the loading state is a quiet

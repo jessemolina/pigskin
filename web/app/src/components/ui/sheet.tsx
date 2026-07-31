@@ -2,7 +2,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
-import { cn } from "~/lib/cn";
+import { cn } from "@/lib/cn";
 
 // Sheet — radix Dialog as a slide-in edge panel. Kept for Phase 1+
 // (position filters, ask panel, admin drawer); Phase 0 imports it so
