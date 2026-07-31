@@ -1,0 +1,29 @@
+# Never send these to the daemon:
+.git
+.claude
+.task
+.env
+.env.*
+!.env.example
+bin/
+data/
+tmp/
+.tmp/
+docs/
+migrations/
+configs/
+scripts/
+secrets/
+*.token
+pigskin
+# Backend dirs — webapp only needs web/app/
+cmd/
+internal/
+pkg/
+api/
+# Node artifacts inside web/app that we regenerate:
+web/app/node_modules/
+web/app/dist/
+web/app/.vite/
+web/app/.output/
+web/app/routeTree.gen.ts

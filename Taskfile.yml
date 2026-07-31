@@ -122,9 +122,14 @@ tasks:
   # ─────────────────────────────────────────────────────────
 
   deploy:
-    desc: Bring up the local compose stack (postgres).
+    desc: Bring up the full compose stack (postgres + pigskin + webapp). Builds images if missing. Health-gated (--wait).
     cmds:
-      - "{{.COMPOSE}} up -d --wait"
+      - "{{.COMPOSE}} up -d --build --wait"
+
+  deploy:build:
+    desc: Rebuild pigskin + webapp images without restarting services (use before `task deploy` after code changes).
+    cmds:
+      - "{{.COMPOSE}} build"
 
   teardown:
     desc: Stop the local compose stack (volumes preserved).
@@ -136,9 +141,19 @@ tasks:
   # ─────────────────────────────────────────────────────────
 
   operate:logs:
-    desc: Follow logs for the local compose stack.
+    desc: "Follow logs for the local compose stack. Pass SVC=<name> to filter (e.g. SVC=pigskin task logs)."
     cmds:
-      - "{{.COMPOSE}} logs -f"
+      - "{{.COMPOSE}} logs -f {{.SVC}}"
+
+  operate:logs:pigskin:
+    desc: Follow only the pigskin service logs.
+    cmds:
+      - "{{.COMPOSE}} logs -f pigskin"
+
+  operate:logs:webapp:
+    desc: Follow only the webapp (nginx) logs.
+    cmds:
+      - "{{.COMPOSE}} logs -f webapp"
 
   operate:status:
     desc: Show status of the local compose stack.
